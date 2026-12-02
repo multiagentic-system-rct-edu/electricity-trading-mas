@@ -147,6 +147,8 @@ Options for the learnable or decision-making part:
 
 Scalability: [Required] at least 3 sizes, for example 10, 20 and 30 houses ([Proposal] add 50 and 100). Each size is run with each mechanism and each strategy, 10 seeds each.
 
+[Proposal] Prosumer share as a second variable: the fraction of houses with solar panels and batteries, for example 30 %, 50 % and 70 %. Research shows the benefit of a local market depends strongly on this share ([arXiv 2410.13330](https://arxiv.org/pdf/2410.13330)). It costs one config parameter and supports the required conclusions about when one mechanism is better than another. To keep the number of runs manageable, vary it at one size only (for example 20 houses).
+
 ---
 
 ## 4. Other parts needed
@@ -157,7 +159,7 @@ These parts are not in the original list but are needed for the reasons given.
 |---|---|---|---|
 | Visualisation | The task requires a live view or an animation. | Mesa SolaraViz (live, built in). A matplotlib animation saved as GIF or MP4. A Streamlit or Plotly replay. A network plot showing line loading. | Required (the tool is a proposal) |
 | Core that does not depend on the framework | Market and strategy logic written as plain Python functions, for example `clear(orders) -> trades`. It can be tested on its own and reused from Mesa, SPADE or PettingZoo. | dataclasses and plain functions | Proposal |
-| Tests | The task requires at least 5 automated tests. | pytest. Ideas: auction matching is correct; energy balances every step; battery stays within limits; line limits hold; the same seed gives the same result. hypothesis for randomised tests. | Required (test content is a proposal) |
+| Tests | The task requires at least 5 automated tests. | pytest. Ideas: auction matching is correct; energy balances every step; battery stays within limits; line limits hold; the same seed gives the same result. hypothesis for randomised tests. Reference test: clear the same orders with [pymarket](https://pypi.org/project/pymarket) (MIT licence; implements the Huang et al. multi-unit double auction) and compare the trades and prices. pymarket is old and may not install on Python 3.12; if so, keep it out of the main dependencies or use a few fixed expected results instead. | Required (test content is a proposal) |
 | Tooling | Pinned dependency versions, PEP 8 style, one-command setup. | uv (lock file, fast install) or pip with `requirements.txt`. ruff (style checks and formatting). pre-commit. Optional GitHub Actions. | Pinning and PEP 8 required (tools are a proposal) |
 | Folder layout | Defined by the task. | `src/`, `experiments/`, `results/`, `docs/`, `tests/` | Required |
 | Sanity checks | Make the results believable. | Energy in equals energy out. Prices stay between the feed-in and retail prices. With all agents truthful under McAfee, the result matches theory. | Proposal |
@@ -188,6 +190,7 @@ These parts are not in the original list but are needed for the reasons given.
 | Stable-Baselines3 | 2.9.0 | Requires torch 2.8 or newer. |
 | pandapower | 3.4.0 | |
 | demandlib | 0.2.2 (0.2.3 in pre-release) | Includes the 2025 BDEW household profiles. |
+| pymarket | 0.7.6 | Test reference only. Not recently updated; check that it installs on Python 3.12. |
 | Ollama | — | Can force output to match a JSON schema (`format` parameter). |
 | Jev (TypeSafe) | — | Hosted API only, no public weights. Not allowed in this project; use open Qwen-based versions. |
 
