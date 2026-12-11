@@ -1,0 +1,49 @@
+# Конфигурация по умолчанию (совпадает с Config() в коде)
+seed: 42
+n_houses: 10
+house_mix:
+  consumer: 0.4
+  prosumer_no_battery: 0.3
+  prosumer_with_battery: 0.3
+dt_hours: 1.0
+n_steps: 8760          # год; для быстрой проверки: --n-steps 48
+start_season: winter   # winter | spring | summer | autumn
+consumption:
+  scale_kw_range: [0.5, 1.5]
+  noise_std: 0.10
+  event_prob_per_step: 0.005
+  event_duration_steps: [1, 4]
+  event_extra_kw: 1.5
+  season_multiplier: {winter: 1.25, spring: 1.0, summer: 0.85, autumn: 1.05}
+generation:
+  peak_kw_range: [2.0, 5.0]
+  cloud_std: 0.25
+  sunrise_hour: 6.0
+  sunset_hour: 18.0
+  season_multiplier: {winter: 0.35, spring: 0.75, summer: 1.0, autumn: 0.55}
+battery:
+  capacity_kwh: 10.0
+  power_limit_kw: 5.0
+  round_trip_efficiency: 0.90
+  self_discharge_per_hour: 0.0005
+  soc_min_frac: 0.10
+  soc_max_frac: 0.95
+  initial_soc_frac: 0.50
+grid:
+  retail_price: 0.30
+  feed_in_price: 0.08
+line_limits:
+  house_import_kw: 15.0
+  house_export_kw: 15.0
+  transformer_kw: null   # null -> n_houses * house_import_kw / 2
+  overload_rule: curtail # reject | curtail
+budget:
+  initial_budget: 100.0
+logging:
+  enabled: true
+  path: output/sim_log.csv
+viz:
+  seconds_per_sim_hour: 0.4
+  layout: grid           # grid | circle
+  show_labels: true
+  autoplay: true
