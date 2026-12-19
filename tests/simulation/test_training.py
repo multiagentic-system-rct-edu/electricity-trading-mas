@@ -38,3 +38,8 @@ def test_trained_strategies_used_and_named():
     assert all(m.houses[i].strategy is s for i, s in strategies.items())
     h = m.run().frames()["houses"]
     assert set(h.strategy) == {"q_learning", "truthful"}
+
+
+def test_no_training_without_learners():
+    c = cfg("run.train_days=2", "strategies=[{name: truthful, share: 1.0}]")
+    assert pretrain(c) == ({}, None)

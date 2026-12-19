@@ -1,0 +1,10 @@
+# Step time by network size, truthful houses.
+name: scalability
+config: configs/default.yaml
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+set:
+  - run.days=2
+  - "strategies=[{name: truthful, share: 1.0}]"
+grid:
+  houses.count: [10, 20, 30, 50, 100]
+  market.mechanism: [double_auction, continuous]
