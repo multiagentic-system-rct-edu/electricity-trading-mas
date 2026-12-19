@@ -20,6 +20,7 @@ OBS = Observation(
     soc_kwh=None,
     battery=None,
     net_kwh=-0.3,
+    committed_kwh=0.0,
     retail_price=0.3,
     feed_in_price=0.08,
     last_buyer_price=None,

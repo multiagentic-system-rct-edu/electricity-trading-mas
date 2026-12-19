@@ -240,10 +240,23 @@ class NetworkConfig(_Model):
         return self
 
 
+class DayAheadConfig(_Model):
+    enabled: bool = False
+    gate_closure: Clock = time(12)
+    forecast_noise_std: float = 0.1
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if self.forecast_noise_std < 0:
+            raise ValueError("market.day_ahead.forecast_noise_std must be >= 0")
+        return self
+
+
 class MarketConfig(_Model):
     mechanism: Literal["grid_only", "double_auction", "continuous"] = "double_auction"
     price_rule: Literal["midpoint", "mcafee"] = "midpoint"
     k: float = 0.5
+    day_ahead: DayAheadConfig = DayAheadConfig()
 
     @model_validator(mode="after")
     def _check(self) -> Self:

@@ -76,13 +76,13 @@ class FrameSource(Protocol):
 
 
 def _frame(tables: dict[str, pd.DataFrame]) -> Frame:
-    houses = tables["houses"]
+    houses, market = tables["houses"], tables["market"]
     return Frame(
         int(houses.step.iloc[0]),
         houses.timestamp.iloc[0],
         houses,
         tables["lines"],
-        tables["market"].iloc[0],
+        market[market.stage == "intraday"].iloc[0],
     )
 
 
