@@ -9,7 +9,8 @@ The physical model, step order and assumptions are described in
 [docs/physical-model.md](docs/physical-model.md), the market mechanisms (periodic and
 continuous double auction, two-stage day-ahead + intraday) in [docs/market.md](docs/market.md),
 the house strategies (truthful, greedy, adaptive, Q-learning, Roth–Erev) in
-[docs/strategies.md](docs/strategies.md) (all in Russian).
+[docs/strategies.md](docs/strategies.md), metrics and experiments in
+[docs/metrics.md](docs/metrics.md) (all in Russian).
 
 ## Requirements
 
@@ -65,6 +66,23 @@ Each run writes to `results/<run_id>/`:
 | `trades.csv` | trade: stage, parties, cleared and final quantity, prices |
 | `network.csv` | node of the feeder, with layout coordinates |
 | `config.yaml` | the full config used; rerun with `--config` |
+
+## Experiments
+
+A sweep runs every combination of its settings over seeds, plus a grid-only run on the same
+seeds as the baseline for savings. `experiments/sweeps/mvp.yaml` compares the periodic and
+continuous double auction, with and without the day-ahead stage, for every strategy and a
+mixed population, on 10, 20 and 30 houses, 10 seeds each:
+
+```sh
+uv run python experiments/run.py experiments/sweeps/mvp.yaml   # --jobs N, default all cores
+uv run python experiments/stats.py results/mvp                 # mean, std, 95 % CI, t-tests
+uv run python experiments/plot.py results/mvp                  # results/mvp/plots/*.png
+uv run python experiments/bench_clearing.py                    # clearing time by order count
+```
+
+`experiments/sweeps/scalability.yaml` measures step time on up to 100 houses. Output files
+and metrics are described in [docs/metrics.md](docs/metrics.md).
 
 ## Tests and checks
 
