@@ -159,7 +159,9 @@ class House(MailboxAgent):
             return None
         if o.quantity <= 0 or o.side != ("buy" if r > 0 else "sell") or r == 0:
             return None
-        return Order(self.spec.id, o.side, o.price, min(o.quantity, abs(r)))
+        assert self._info is not None
+        price = min(max(o.price, self._info.feed_in_price), self._info.retail_price)
+        return Order(self.spec.id, o.side, price, min(o.quantity, abs(r)))
 
     def submit_order(self) -> None:
         """Apply curtailment, then send the clipped order to the market."""
