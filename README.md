@@ -6,7 +6,9 @@ instead of only with the grid. This package is the environment: houses, weather,
 grid tariff, feeder lines with capacity limits, and the market. Strategies plug in.
 
 The physical model, step order and assumptions are described in
-[docs/physical-model.md](docs/physical-model.md) (in Russian).
+[docs/physical-model.md](docs/physical-model.md), the market mechanisms (periodic and
+continuous double auction, two-stage day-ahead + intraday) in [docs/market.md](docs/market.md)
+(both in Russian).
 
 ## Requirements
 
@@ -47,10 +49,10 @@ Each run writes to `results/<run_id>/`:
 
 | File | One row per |
 |---|---|
-| `houses.csv` | house and step: load, PV, curtailment, battery, order, fill, grid exchange, money |
-| `market.csv` | step: clearing prices, volume, volume cut by line limits, order counts |
+| `houses.csv` | house and step: load, PV, curtailment, battery, order, fill, day-ahead position, grid exchange, money |
+| `market.csv` | step and market stage: clearing prices, volume, volume cut by line limits, order counts |
 | `lines.csv` | line and step: flow, capacity, curtailment, trade use |
-| `trades.csv` | trade: parties, cleared and final quantity, prices |
+| `trades.csv` | trade: stage, parties, cleared and final quantity, prices |
 | `network.csv` | node of the feeder, with layout coordinates |
 | `config.yaml` | the full config used; rerun with `--config` |
 
