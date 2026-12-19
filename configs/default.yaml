@@ -1,0 +1,96 @@
+# Every setting with its default. A [min, max] pair is sampled per house.
+run:
+  seed: 42
+  start: 2026-06-01
+  days: 7
+  step_minutes: 15          # must divide 1440
+
+location:
+  name: Warsaw
+  latitude: 52.23
+  longitude: 21.01
+  altitude: 100.0
+  timezone: Europe/Warsaw
+
+weather:
+  mode: synthetic           # synthetic | file
+  scenario: mixed           # clear | mixed | overcast | variable
+  clearsky_model: ineichen  # ineichen | haurwitz | simplified_solis
+  clearness_mean: null      # null = scenario preset
+  clearness_std: null
+  persistence: null
+  temp_mean_c: 18.0
+  temp_amplitude_c: 6.0
+  wind_speed: 1.0
+  file: null                # CSV: timestamp, ghi[, temp_air, wind_speed]
+
+houses:
+  count: 20
+  types:
+    - type: consumer
+      share: 0.4
+      load: &load
+        profile: h25        # h25 | g25 | l25 (demandlib BDEW)
+        annual_kwh: [2500.0, 5000.0]
+        noise_std: 0.1
+        holidays: []
+        file: null          # CSV: timestamp, one column per house id (kWh per step)
+      pv: null
+      battery: null
+    - type: pv
+      share: 0.3
+      load: *load
+      pv: &pv
+        kwp: [3.0, 8.0]
+        tilt: [25.0, 40.0]
+        azimuth: [150.0, 210.0]   # 180 = south
+        gamma_pdc: -0.004
+        system_losses: 0.14
+        inverter_efficiency: 0.96
+      battery: null
+    - type: pv_battery
+      share: 0.3
+      load: *load
+      pv: *pv
+      battery:
+        capacity_kwh: [5.0, 13.5]
+        power_kw: [2.5, 5.0]
+        charge_efficiency: 0.95
+        discharge_efficiency: 0.95
+        soc_min: 0.1        # fractions of capacity
+        soc_max: 1.0
+        soc_initial: 0.5
+        rule: self_consumption  # self_consumption | idle
+  explicit: []              # [{id, type, load, pv, battery}] replaces generated houses
+
+tariff:
+  periods:                  # local time; quote times; first match wins
+    - {start: "07:00", end: "22:00", retail: 0.30, feed_in: 0.08, days: all}
+    - {start: "22:00", end: "07:00", retail: 0.20, feed_in: 0.08, days: all}
+  file: null                # CSV: timestamp, retail, feed_in
+
+network:
+  topology: generated       # generated | explicit
+  branches: 2
+  houses_per_bus: 2
+  line_capacity_kw: 30.0
+  transformer_capacity_kw: 100.0
+  connection_capacity_kw: null  # house connection limit; null = none
+  edges: []                 # explicit: [{parent, child, capacity_kw}]
+  house_buses: {}           # {house_id: bus}
+  physical_curtailment: true
+  trade_limits: true
+  trade_capacity_factor: 1.0
+
+market:
+  mechanism: double_auction # grid_only | double_auction
+  price_rule: midpoint      # midpoint | mcafee
+  k: 0.5
+
+strategies:                 # each entry sets exactly one of share, houses
+  - {name: passive, share: 1.0, houses: null, params: {}}
+
+output:
+  dir: results
+  run_id: null              # null = timestamp + seed
+  write_csv: true
