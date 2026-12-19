@@ -35,7 +35,8 @@ class House:
 
     def state(self, step: int, grid_prices: GridPrices) -> HouseState:
         return HouseState(
-            house_id=self.id, step=step, generation_kw=self.generation_kw,
+            house_id=self.id, house_type=self.type, step=step,
+            hour_of_day=(step * self.dt_hours) % 24.0, generation_kw=self.generation_kw,
             consumption_kw=self.consumption_kw,
             battery=self.battery.state() if self.battery else None,
             budget=self.budget, grid_prices=grid_prices,
@@ -86,4 +87,4 @@ class House:
             local_sold_kw=step_result.local_sold_kw.get(i, 0.0),
             budget=self.budget, revenue_step=self.revenue_step,
             cumulative_revenue=self.cumulative_revenue,
-            curtailed_kw=step_result.spilled_kw.get(i, 0.0) + step_result.shed_kw.get(i, 0.0))
+            curtailed_kw=step_result.spilled_kw.get(i, 0.0))

@@ -17,8 +17,9 @@ from energy_sim.physics.profiles import (assign_house_types, build_consumption_p
 
 EPS = 1e-12
 
-# Хук будущих агентов: состояния домов -> (заявки, решения по батареям)
-AgentsHook = Callable[[list[HouseState]], tuple[list[Order], list[BatteryDecision]]]
+# Хук будущих агентов: (состояния домов, результат прошлого шага | None) -> (заявки, решения по батареям)
+AgentsHook = Callable[[list[HouseState], StepResult | None],
+                      tuple[list[Order], list[BatteryDecision]]]
 
 
 class PhysicalModel:
@@ -32,6 +33,7 @@ class PhysicalModel:
         self._logger: CSVLogger | None = None
         self.houses: list[House] = []
         self.step = -1
+        self.last_result: StepResult | None = None
         self.reset()
 
     # ------------------------------------------------------------------ lifecycle
@@ -51,6 +53,7 @@ class PhysicalModel:
                 export_limit_kw=cfg.line_limits.house_export_kw,
                 dt_hours=cfg.dt_hours))
         self.step = -1
+        self.last_result = None
 
     def attach_logger(self, logger: CSVLogger | None) -> None:
         self._logger = logger
@@ -126,7 +129,8 @@ class PhysicalModel:
             if granted <= EPS:
                 rejected.append(t)
                 continue
-            tr = t if granted == t.volume_kw else dataclasses.replace(t, volume_kw=granted)
+            price = prices.retail if seller is None else prices.feed_in if buyer is None else t.price
+            tr = dataclasses.replace(t, volume_kw=granted, price=price)
             accepted.append(tr)
             if buyer is not None:
                 line_in[buyer.id] += granted
@@ -144,33 +148,28 @@ class PhysicalModel:
                 t_exp[seller.id] += granted
                 grid_exp_total += granted
 
-        # 3. остаток каждого дома -> сеть по retail / feed_in
-        res_imp, res_exp, shed, spill = z(), z(), z(), z()
+        # 3. остаток каждого дома -> сеть по retail / feed_in; спрос покрывается всегда,
+        # превышение лимита импорта только помечается
+        res_imp, res_exp, spill = z(), z(), z()
         for h in houses:
             charge, discharge = applied[h.id]
             deficit = (h.consumption_kw + charge + sold[h.id] + t_exp[h.id]
                        - h.generation_kw - discharge - bought[h.id] - t_imp[h.id])
             if deficit >= 0:
-                avail = max(h.import_limit_kw - line_in[h.id], 0.0)
-                res_imp[h.id] = min(deficit, avail)
-                shed[h.id] = deficit - res_imp[h.id]
+                res_imp[h.id] = deficit
+                if deficit > h.import_limit_kw - line_in[h.id] + EPS:
+                    overload[h.id] = True
             else:
                 avail = max(h.export_limit_kw - line_out[h.id], 0.0)
                 res_exp[h.id] = min(-deficit, avail)
                 spill[h.id] = -deficit - res_exp[h.id]
-            if shed[h.id] > EPS or spill[h.id] > EPS:
+            if spill[h.id] > EPS:
                 overload[h.id] = True
 
-        # 4. трансформатор: остаток делится пропорционально
-        cap = max(t_limit - grid_imp_total, 0.0)
-        s = sum(res_imp.values())
-        if s > cap + EPS:
-            k = cap / s
+        # 4. трансформатор: импорт сверх лимита помечается, экспорт делится пропорционально
+        if sum(res_imp.values()) > max(t_limit - grid_imp_total, 0.0) + EPS:
             for h in houses:
                 if res_imp[h.id] > 0:
-                    new = res_imp[h.id] * k
-                    shed[h.id] += res_imp[h.id] - new
-                    res_imp[h.id] = new
                     overload[h.id] = True
             transformer_overload = True
         cap = max(t_limit - grid_exp_total, 0.0)
@@ -192,13 +191,13 @@ class PhysicalModel:
 
         return StepResult(
             step=self.step, actual_trades=accepted,
-            curtailed_kw=sum(shed.values()) + sum(spill.values()),
+            curtailed_kw=sum(spill.values()),
             overload_flags=[int(overload[h.id]) for h in houses],
             grid_import_kw={h.id: t_imp[h.id] + res_imp[h.id] for h in houses},
             grid_export_kw={h.id: t_exp[h.id] + res_exp[h.id] for h in houses},
             local_bought_kw=bought, local_sold_kw=sold, battery_applied=applied,
             states_after=self.get_house_states(),
-            spilled_kw=spill, shed_kw=shed, rejected_trades=rejected,
+            spilled_kw=spill, rejected_trades=rejected,
             transformer_overload=transformer_overload)
 
     # ------------------------------------------------------------------ logging / snapshots
@@ -218,10 +217,11 @@ class PhysicalModel:
         orders: list[Order] = []
         decisions: list[BatteryDecision] = []
         if agents_hook is not None:
-            orders, decisions = agents_hook(self.get_house_states())
+            orders, decisions = agents_hook(self.get_house_states(), self.last_result)
         trades = self.market.clear(orders, self.step)
         result = self.apply(trades, decisions)
         self.write_log(result)
+        self.last_result = result
         return result
 
     def run(self, agents_hook: AgentsHook | None = None) -> None:

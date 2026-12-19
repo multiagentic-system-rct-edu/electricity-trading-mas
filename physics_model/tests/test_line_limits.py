@@ -35,16 +35,15 @@ def test_trade_fits_no_flag():
     assert len(res.actual_trades) == 1 and res.local_bought_kw[0] == 1.0
 
 
-def test_transformer_cap_on_total_exchange():
-    m = model("curtail", house_import_kw=50.0, transformer_kw=1.0)
+def test_transformer_cap_on_total_export():
+    m = model("curtail", transformer_kw=1.0)
     for h in m.houses:
-        h.generation_kw, h.consumption_kw = 0.0, 3.0
+        h.generation_kw, h.consumption_kw = 3.0, 0.0
     res = m.apply([], [])
-    assert sum(res.grid_import_kw.values()) <= 1.0 + 1e-9
+    assert sum(res.grid_export_kw.values()) <= 1.0 + 1e-9
     assert res.transformer_overload and res.curtailed_kw > 0
-    # баланс с учётом недоданной нагрузки
     for i, v in residuals(m, res).items():
-        assert abs(v + res.shed_kw[i]) < 1e-9
+        assert abs(v - res.spilled_kw[i]) < 1e-9
 
 
 def test_house_export_limit_spills_generation():

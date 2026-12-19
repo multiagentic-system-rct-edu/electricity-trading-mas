@@ -22,7 +22,9 @@ class BatteryState:
 @dataclass(frozen=True)
 class HouseState:
     house_id: int
+    house_type: str
     step: int
+    hour_of_day: float
     generation_kw: float
     consumption_kw: float
     battery: BatteryState | None
@@ -63,7 +65,7 @@ class BatteryDecision:
 class StepResult:
     step: int
     actual_trades: list[Trade]
-    curtailed_kw: float                      # суммарно: сброшенная генерация + недоданная нагрузка
+    curtailed_kw: float                      # суммарно сброшенная генерация
     overload_flags: list[int]                # 0/1 на дом, в порядке домов
     grid_import_kw: dict[int, float]
     grid_export_kw: dict[int, float]
@@ -73,7 +75,6 @@ class StepResult:
     states_after: list[HouseState]
     # --- расширения (необязательные для потребителей) ---
     spilled_kw: dict[int, float] = field(default_factory=dict)   # сброшенная генерация (экспорт упёрся в лимит)
-    shed_kw: dict[int, float] = field(default_factory=dict)      # недоданная нагрузка (импорт упёрся в лимит)
     rejected_trades: list[Trade] = field(default_factory=list)
     transformer_overload: bool = False
 

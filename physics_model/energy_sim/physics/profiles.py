@@ -5,7 +5,9 @@ import zlib
 
 import numpy as np
 
-from energy_sim.config.config import HOUSE_TYPES, Config
+from energy_sim.config.config import HOUSE_TYPES, SEASONS, Config
+
+SEASON_DAYS = 365 / 4
 
 
 def derive_seed(seed: int, house_id: int, component: str) -> list[int]:
@@ -15,6 +17,14 @@ def derive_seed(seed: int, house_id: int, component: str) -> list[int]:
 
 def rng_for(seed: int, house_id: int, component: str) -> np.random.Generator:
     return np.random.default_rng(derive_seed(seed, house_id, component))
+
+
+def season_multiplier(cfg: Config, multipliers: dict[str, float]) -> np.ndarray:
+    """Множитель сезона на каждый шаг: сезон сменяется каждые 91.25 дня от start_season."""
+    days = np.arange(cfg.n_steps) * cfg.dt_hours / 24.0
+    start = SEASONS.index(cfg.start_season)
+    idx = (start + (days // SEASON_DAYS).astype(int)) % len(SEASONS)
+    return np.array([multipliers[s] for s in SEASONS])[idx]
 
 
 def build_consumption_profile(cfg: Config, house_id: int) -> np.ndarray:
@@ -28,7 +38,7 @@ def build_consumption_profile(cfg: Config, house_id: int) -> np.ndarray:
     hours = (np.arange(n) * cfg.dt_hours) % 24.0
     base = shape[hours.astype(int) % 24]
     noise = np.maximum(0.0, 1.0 + rng.normal(0.0, c.noise_std, n))
-    profile = scale * c.season_multiplier[cfg.start_season] * base * noise
+    profile = scale * season_multiplier(cfg, c.season_multiplier) * base * noise
 
     starts = rng.random(n) < c.event_prob_per_step
     durations = rng.integers(c.event_duration_steps[0], c.event_duration_steps[1] + 1, size=n)
@@ -50,7 +60,7 @@ def build_generation_profile(cfg: Config, house_id: int, has_panel: bool) -> np.
     daylight = (h_mid >= g.sunrise_hour) & (h_mid < g.sunset_hour)
     bell = np.where(daylight, np.sin(np.pi * (h_mid - g.sunrise_hour) / (g.sunset_hour - g.sunrise_hour)), 0.0)
     cloud = np.clip(1.0 - np.abs(rng.normal(0.0, g.cloud_std, n)), 0.0, 1.0)
-    return peak * g.season_multiplier[cfg.start_season] * bell * cloud
+    return peak * season_multiplier(cfg, g.season_multiplier) * bell * cloud
 
 
 def assign_house_types(cfg: Config) -> list[str]:

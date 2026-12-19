@@ -19,10 +19,10 @@ def test_balance_every_step_with_trades_and_battery():
             trades.append(Trade(f"t{m.step}-{k}", int(b), int(s), 0.15, float(rng.uniform(0.1, 2)), m.step))
         res = m.apply(trades, dec)
         r = residuals(m, res)
-        # с урезаниями: residual = spilled - shed; без них — строго 0
+        # с урезаниями: residual = spilled; без них — строго 0
         for i, v in r.items():
-            assert abs(v - (res.spilled_kw[i] - res.shed_kw[i])) < 1e-9
-        assert abs(res.curtailed_kw - sum(res.spilled_kw.values()) - sum(res.shed_kw.values())) < 1e-9
+            assert abs(v - res.spilled_kw[i]) < 1e-9
+        assert abs(res.curtailed_kw - sum(res.spilled_kw.values())) < 1e-9
         assert sum(res.local_bought_kw.values()) == sum(res.local_sold_kw.values()) or \
             abs(sum(res.local_bought_kw.values()) - sum(res.local_sold_kw.values())) < 1e-9
 
