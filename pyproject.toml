@@ -26,7 +26,6 @@ packages = ["src/electricity_trading_mas"]
 
 [tool.ruff]
 line-length = 88
-extend-exclude = ["physics_model"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "D"]
