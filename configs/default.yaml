@@ -60,6 +60,7 @@ houses:
         soc_min: 0.1        # fractions of capacity
         soc_max: 1.0
         soc_initial: 0.5
+        self_discharge_per_hour: 0.0005  # fraction of stored energy lost per hour
         rule: self_consumption  # self_consumption | idle
   explicit: []              # [{id, type, load, pv, battery}] replaces generated houses
 

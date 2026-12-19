@@ -109,6 +109,7 @@ class BatteryConfig(_Model):
     soc_min: float = 0.1
     soc_max: float = 1.0
     soc_initial: float = 0.5
+    self_discharge_per_hour: float = 0.0005
     rule: Literal["self_consumption", "idle"] = "self_consumption"
 
     @model_validator(mode="after")
@@ -117,6 +118,8 @@ class BatteryConfig(_Model):
             raise ValueError("need 0 <= soc_min <= soc_initial <= soc_max <= 1")
         if not (0 < self.charge_efficiency <= 1 and 0 < self.discharge_efficiency <= 1):
             raise ValueError("battery efficiencies must be in (0, 1]")
+        if not 0 <= self.self_discharge_per_hour < 1:
+            raise ValueError("battery.self_discharge_per_hour must be in [0, 1)")
         return self
 
 

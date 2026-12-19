@@ -70,6 +70,7 @@ def _battery(cfg: BatteryConfig, rng: np.random.Generator) -> BatteryParams:
         cfg.discharge_efficiency,
         cfg.soc_min,
         cfg.soc_max,
+        cfg.self_discharge_per_hour,
     )
 
 

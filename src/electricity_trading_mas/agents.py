@@ -214,7 +214,7 @@ class House(MailboxAgent):
         )
         if self.spec.battery and self.soc_kwh is not None:
             self.soc_kwh = next_soc(
-                self.spec.battery, self.soc_kwh, self.battery_flow_kwh
+                self.spec.battery, self.soc_kwh, self.battery_flow_kwh, self.step_hours
             )
         self.strategy.on_result(
             StepResult(

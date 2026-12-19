@@ -13,6 +13,7 @@ class BatteryParams:
     discharge_efficiency: float
     soc_min: float
     soc_max: float
+    self_discharge_per_hour: float = 0.0
 
 
 def battery_flow(
@@ -42,8 +43,16 @@ def battery_flow(
     return -min(-want, limit, avail)
 
 
-def next_soc(p: BatteryParams, soc_kwh: float, flow_kwh: float) -> float:
-    """Return the state of charge after a house-side flow."""
+def next_soc(
+    p: BatteryParams, soc_kwh: float, flow_kwh: float, step_hours: float
+) -> float:
+    """Return the state of charge after a house-side flow and self-discharge.
+
+    Self-discharge does not take the charge below ``soc_min``.
+    """
     if flow_kwh >= 0:
-        return soc_kwh + flow_kwh * p.charge_efficiency
-    return soc_kwh + flow_kwh / p.discharge_efficiency
+        soc = soc_kwh + flow_kwh * p.charge_efficiency
+    else:
+        soc = soc_kwh + flow_kwh / p.discharge_efficiency
+    lost = soc * p.self_discharge_per_hour * step_hours
+    return max(soc - lost, min(soc, p.soc_min * p.capacity_kwh))
