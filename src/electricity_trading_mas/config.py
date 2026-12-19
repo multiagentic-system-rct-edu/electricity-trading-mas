@@ -53,6 +53,7 @@ class RunConfig(_Model):
     start: date = date(2026, 6, 1)
     days: int = 7
     step_minutes: int = 15
+    train_days: int = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -60,6 +61,8 @@ class RunConfig(_Model):
             raise ValueError("run.step_minutes must divide 1440")
         if self.days < 1:
             raise ValueError("run.days must be >= 1")
+        if self.train_days < 0:
+            raise ValueError("run.train_days must be >= 0")
         return self
 
 
