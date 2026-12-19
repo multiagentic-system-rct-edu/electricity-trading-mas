@@ -29,7 +29,9 @@ uv run lem-sim --view
 uv run lem-sim --replay results/<run_id>
 ```
 
-The viewer shows the feeder with line loading and a card for the clicked house.
+The viewer (UI in Russian) shows the feeder with line loading, a card for the
+clicked house, and charts of the run so far: microgrid energy, prices, and the
+selected house.
 Keys: space pause/play, right arrow one step, 1/2/3 play 1/2/10 steps per frame.
 With `--view`, only the steps watched before closing the window are written.
 

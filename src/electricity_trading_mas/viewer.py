@@ -1,7 +1,8 @@
-"""Live or replay viewer: feeder map with line loading and a card for the clicked house.
+"""Live or replay viewer: feeder map, house card and charts of the run so far.
 
-Based on the matplotlib viewer from the earlier ``physics_model`` package.
-Keys: space pause/play, right or n one step, 1/2/3 play 1/2/10 steps per frame.
+Based on the matplotlib viewer from the earlier ``physics_model`` package; the UI
+is in Russian. Keys: space pause/play, right or n one step, 1/2/3 play 1/2/10
+steps per frame.
 """
 
 import math
@@ -10,7 +11,9 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
+from zoneinfo import ZoneInfo
 
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import pandas as pd
 import yaml
@@ -25,9 +28,23 @@ from electricity_trading_mas.network import network_frame
 GREEN, YELLOW, RED, GREY = "#5cb85c", "#f0ad4e", "#d9534f", "#bbbbbb"
 BATTERY_EDGE = "#1f4e9c"
 LEGEND = (
-    "House: red imports, green exports, blue edge has a battery, size is load.\n"
-    "Line: green < 80 %, yellow <= 100 %, red overloaded."
+    "Дом: красный — импорт, зелёный — экспорт, синий контур — батарея,\n"
+    "размер — нагрузка. Линия: зелёная < 80 %, жёлтая ≤ 100 %, красная — перегрузка."
 )
+NODE_RU = {"grid": "внешняя сеть", "T": "трансформатор"}
+TYPE_RU = {"consumer": "потребитель", "pv": "СЭС", "pv_battery": "СЭС + батарея"}
+GRID_SERIES = {
+    "load": "нагрузка",
+    "pv": "СЭС",
+    "grid_import": "импорт из сети",
+    "grid_export": "экспорт в сеть",
+}
+PRICE_SERIES = {
+    "retail": "розница",
+    "feed_in": "выкуп сетью",
+    "market": "цена рынка",
+}
+HOUSE_SERIES = {"load": "нагрузка", "pv": "СЭС", "grid_net": "сеть: импорт − экспорт"}
 
 
 def loading_color(loading: float) -> str:
@@ -51,6 +68,7 @@ class FrameSource(Protocol):
 
     network: pd.DataFrame
     step_hours: float
+    tz: str
 
     def next_frame(self) -> Frame | None:
         """Return the next step, or ``None`` at the end."""
@@ -75,6 +93,7 @@ class LiveSource:
         self.model = model
         self.network = network_frame(model.network)
         self.step_hours = model.config.run.step_minutes / 60
+        self.tz = model.config.location.timezone
 
     def next_frame(self) -> Frame | None:
         """Simulate one step and return it."""
@@ -89,7 +108,7 @@ class ReplaySource:
 
     def __init__(self, run_dir: Path) -> None:
         cfg = yaml.safe_load((run_dir / "config.yaml").read_text())
-        tz = cfg["location"]["timezone"]
+        self.tz = tz = cfg["location"]["timezone"]
         self.step_hours = cfg["run"]["step_minutes"] / 60
         self.network = pd.read_csv(run_dir / "network.csv", dtype={"house_id": "Int64"})
         self._steps: dict[str, dict[int, pd.DataFrame]] = {}
@@ -135,12 +154,19 @@ class Viewer:
         self.fig: Any = None
         self._anim: FuncAnimation | None = None
         self._buttons: list[Button] = []
+        self.times: list[pd.Timestamp] = []
+        self.history: dict[str, list[float]] = {
+            k: [] for k in [*GRID_SERIES, *PRICE_SERIES]
+        }
+        self.houses_history: dict[int, dict[str, list[float]]] = {
+            i: {k: [] for k in HOUSE_SERIES} for i in self.positions
+        }
 
     def build(self) -> Any:
         """Create the figure and show the first step."""
-        self.fig = plt.figure(figsize=(13, 7))
-        self.ax_map = self.fig.add_axes((0.02, 0.12, 0.62, 0.80))
-        self.ax_card = self.fig.add_axes((0.66, 0.12, 0.33, 0.80))
+        self.fig = plt.figure(figsize=(15, 9))
+        self.ax_map = self.fig.add_axes((0.02, 0.42, 0.58, 0.50))
+        self.ax_card = self.fig.add_axes((0.62, 0.42, 0.37, 0.50))
         self.ax_card.axis("off")
         self.ax_map.set_xticks([])
         self.ax_map.set_yticks([])
@@ -169,7 +195,10 @@ class Viewer:
         )
         for n in others.line:
             x, y = self.node_pos[n]
-            self.ax_map.text(x + 0.15, y, n, fontsize=7, va="center", color="#444444")
+            label = NODE_RU.get(n, n)
+            self.ax_map.text(
+                x + 0.15, y, label, fontsize=7, va="center", color="#444444"
+            )
         self._ids = sorted(self.positions)
         self._scatter = self.ax_map.scatter(
             [self.positions[i][0] for i in self._ids],
@@ -196,6 +225,7 @@ class Viewer:
         )
         self._title = self.fig.suptitle("", fontsize=11)
         self.ax_card.text(0.0, 0.0, LEGEND, va="bottom", fontsize=8, color="#444444")
+        self._make_charts()
         self._make_buttons()
         self.fig.canvas.mpl_connect("button_press_event", self.on_click)
         self.fig.canvas.mpl_connect("key_press_event", self.on_key)
@@ -203,16 +233,78 @@ class Viewer:
         self.draw()
         return self.fig
 
+    def _make_charts(self) -> None:
+        axes = [
+            self.fig.add_axes((0.05 + k * 0.32, 0.12, 0.27, 0.22)) for k in range(3)
+        ]
+        self.ax_grid, self.ax_price, self.ax_house = axes
+        self.ax_grid.set_title("Микросеть, кВт·ч за шаг", fontsize=9)
+        self.ax_price.set_title("Цены, за кВт·ч", fontsize=9)
+        self.ax_house.set_title("Дом: выберите на карте", fontsize=9)
+        self._grid_lines = [
+            self.ax_grid.plot([], [], label=n)[0] for n in GRID_SERIES.values()
+        ]
+        self._price_lines = [
+            self.ax_price.plot([], [], label=n, drawstyle="steps-post")[0]
+            for n in PRICE_SERIES.values()
+        ]
+        self._house_lines = [
+            self.ax_house.plot([], [], label=n)[0] for n in HOUSE_SERIES.values()
+        ]
+        tz = ZoneInfo(self.source.tz)
+        for ax in axes:
+            ax.legend(fontsize=7, loc="upper left", framealpha=0.6)
+            ax.tick_params(labelsize=7)
+            ax.xaxis.set_major_locator(mdates.AutoDateLocator(tz=tz, maxticks=5))  # type: ignore[no-untyped-call]
+            ax.xaxis.set_major_formatter(mdates.DateFormatter("%d.%m\n%H:%M", tz=tz))  # type: ignore[no-untyped-call]
+            ax.grid(alpha=0.3)
+
+    def _record(self, frame: Frame) -> None:
+        h, m = frame.houses, frame.market
+        self.times.append(frame.timestamp)
+        values = {
+            "load": h.load_kwh.sum(),
+            "pv": (h.pv_kwh - h.curtailed_kwh).sum(),
+            "grid_import": h.grid_import_kwh.sum(),
+            "grid_export": h.grid_export_kwh.sum(),
+            "retail": m.retail_price,
+            "feed_in": m.feed_in_price,
+            "market": m.buyer_price,
+        }
+        for k, v in values.items():
+            self.history[k].append(math.nan if pd.isna(v) else float(v))
+        for r in h.to_dict("records"):
+            hist = self.houses_history[int(r["house_id"])]
+            hist["load"].append(r["load_kwh"])
+            hist["pv"].append(r["pv_kwh"] - r["curtailed_kwh"])
+            hist["grid_net"].append(r["grid_import_kwh"] - r["grid_export_kwh"])
+
+    def _draw_charts(self) -> None:
+        for line, key in zip(self._grid_lines, GRID_SERIES, strict=True):
+            line.set_data(self.times, self.history[key])
+        for line, key in zip(self._price_lines, PRICE_SERIES, strict=True):
+            line.set_data(self.times, self.history[key])
+        if self.selected is not None:
+            hist = self.houses_history[self.selected]
+            for line, key in zip(self._house_lines, HOUSE_SERIES, strict=True):
+                line.set_data(self.times, hist[key])
+            self.ax_house.set_title(f"Дом {self.selected}, кВт·ч за шаг", fontsize=9)
+        if len(self.times) < 2:  # a single point has no time range to scale to
+            return
+        for ax in (self.ax_grid, self.ax_price, self.ax_house):
+            ax.relim()
+            ax.autoscale_view()
+
     def _make_buttons(self) -> None:
         specs: list[tuple[str, Callable[[], object]]] = [
-            ("Pause/Play", self.toggle_pause),
-            ("Step", lambda: self.advance(1)),
+            ("Пауза/Пуск", self.toggle_pause),
+            ("Шаг", lambda: self.advance(1)),
             ("x1", lambda: self.set_speed(1)),
             ("x2", lambda: self.set_speed(2)),
             ("x10", lambda: self.set_speed(10)),
         ]
         for k, (label, fn) in enumerate(specs):
-            btn = Button(self.fig.add_axes((0.04 + k * 0.11, 0.02, 0.10, 0.06)), label)
+            btn = Button(self.fig.add_axes((0.05 + k * 0.11, 0.01, 0.10, 0.05)), label)
             btn.on_clicked(partial(self._on_button, fn))
             self._buttons.append(btn)
 
@@ -273,61 +365,63 @@ class Viewer:
         self._lines.set_colors(line_colors)
         self._card.set_text(self.card_text())
         self._title.set_text(self.title_text())
+        self._draw_charts()
 
     def title_text(self) -> str:
         """Time, prices, market result and play state."""
         if self.frame is None:
-            return "Local energy market"
+            return "Локальный рынок электроэнергии"
         m = self.frame.market
         state = (
-            "end" if self.finished else "paused" if self.paused else f"x{self.speed:g}"
+            "конец" if self.finished else "пауза" if self.paused else f"×{self.speed:g}"
         )
         price = "-" if pd.isna(m.buyer_price) else f"{m.buyer_price:.3f}"
         time = f"{self.frame.timestamp:%Y-%m-%d %H:%M}"
         return (
-            f"{time}  step {self.frame.step}  [{state}]\n"
-            f"retail {m.retail_price:.3f}  feed-in {m.feed_in_price:.3f}  "
-            f"market price {price}  traded {m.volume_kwh:.2f} kWh"
+            f"{time}  шаг {self.frame.step}  [{state}]\n"
+            f"розница {m.retail_price:.3f}  выкуп сетью {m.feed_in_price:.3f}  "
+            f"цена рынка {price}  продано на рынке {m.volume_kwh:.2f} кВт·ч"
         )
 
     def card_text(self) -> str:
         """Card for the selected house."""
         if self.selected is None:
-            return "Click a house to see its card."
+            return "Кликните по дому,\nчтобы увидеть карточку."
         h = self._house(self.selected)
         if h is None:
-            return f"House {self.selected}: no data"
-        side = "-" if pd.isna(h["order_side"]) else h["order_side"]
+            return f"Дом {self.selected}: нет данных"
+        side = {"buy": "покупка", "sell": "продажа"}.get(h["order_side"], "")
         order = (
-            "-"
-            if side == "-"
-            else f"{side} {h['order_quantity']:.2f} kWh @ {h['order_price']:.3f}"
+            f"{side} {h['order_quantity']:.2f} кВт·ч по {h['order_price']:.3f}"
+            if side
+            else "-"
         )
         fill = (
             "-"
             if pd.isna(h["fill_price"])
-            else f"{h['filled_kwh']:.2f} kWh @ {h['fill_price']:.3f}"
+            else f"{h['filled_kwh']:.2f} кВт·ч по {h['fill_price']:.3f}"
         )
-        soc = "       -" if pd.isna(h["soc_kwh"]) else f"{h['soc_kwh']:8.3f} kWh"
+        soc = "       -" if pd.isna(h["soc_kwh"]) else f"{h['soc_kwh']:8.3f} кВт·ч"
+        house_type = TYPE_RU.get(h["house_type"], h["house_type"])
         return "\n".join(
             [
-                f"House {self.selected}  [{h['house_type']}]  {h['strategy']}",
-                "-" * 36,
-                f"Load           {h['load_kwh']:8.3f} kWh",
-                f"PV             {h['pv_kwh']:8.3f} kWh",
-                f"Curtailed      {h['curtailed_kwh']:8.3f} kWh",
-                f"Battery flow   {h['battery_flow_kwh']:8.3f} kWh",
-                f"SoC            {soc}",
-                "-" * 36,
-                f"Order          {order}",
-                f"Fill           {fill}",
-                f"Grid import    {h['grid_import_kwh']:8.3f} kWh",
-                f"Grid export    {h['grid_export_kwh']:8.3f} kWh",
-                f"Line loading   {h['line_loading']:8.0%}",
-                "-" * 36,
-                f"Paid           {h['paid']:8.3f}",
-                f"Received       {h['received']:8.3f}",
-                f"Balance        {h['balance']:8.3f}",
+                f"Дом {self.selected}  [{house_type}]  стратегия: {h['strategy']}",
+                "-" * 40,
+                f"Нагрузка        {h['load_kwh']:8.3f} кВт·ч",
+                f"СЭС             {h['pv_kwh']:8.3f} кВт·ч",
+                f"Срезано         {h['curtailed_kwh']:8.3f} кВт·ч",
+                f"Батарея (+заряд){h['battery_flow_kwh']:8.3f} кВт·ч",
+                f"Заряд           {soc}",
+                "-" * 40,
+                f"Заявка          {order}",
+                f"Сделка          {fill}",
+                f"Импорт из сети  {h['grid_import_kwh']:8.3f} кВт·ч",
+                f"Экспорт в сеть  {h['grid_export_kwh']:8.3f} кВт·ч",
+                f"Загрузка линии  {h['line_loading']:8.0%}",
+                "-" * 40,
+                f"Заплачено       {h['paid']:8.3f}",
+                f"Получено        {h['received']:8.3f}",
+                f"Баланс          {h['balance']:8.3f}",
             ]
         )
 
@@ -339,6 +433,7 @@ class Viewer:
                 self.finished = self.paused = True
                 return False
             self.frame = frame
+            self._record(frame)
         return True
 
     def toggle_pause(self) -> None:

@@ -34,6 +34,7 @@ def test_live_viewer_steps_model():
     assert v.frame.step == 0 and len(v.frame.houses) == 6
     v.advance(2)
     assert v.frame.step == 2 and "02:00" in v.title_text()
+    assert "розница" in v.title_text()
 
 
 def test_replay_matches_live(tmp_path):
@@ -62,14 +63,14 @@ def test_click_selects_house_and_card_shows_it():
     v.on_click(type("E", (), {"inaxes": v.ax_map, "xdata": x + 0.05, "ydata": y})())
     assert v.selected == house
     text = v.card_text()
-    assert f"House {house}" in text and "Balance" in text and "Line loading" in text
+    assert f"Дом {house}" in text and "Баланс" in text and "Загрузка линии" in text
 
 
 def test_card_shows_battery_for_battery_house():
     v = built(LiveSource(model()))
     row = v.frame.houses[v.frame.houses.house_type == "pv_battery"].iloc[0]
     v.select_house(int(row.house_id))
-    assert "SoC" in v.card_text()
+    assert "Заряд" in v.card_text() and "СЭС + батарея" in v.card_text()
 
 
 @pytest.mark.parametrize(
@@ -96,3 +97,27 @@ def test_cli_view_and_replay(tmp_path, monkeypatch):
     assert main(["--replay", str(tmp_path / "v")]) == 0
     assert shown == [LiveSource, ReplaySource]
     assert isinstance(pd.read_csv(tmp_path / "v" / "houses.csv"), pd.DataFrame)
+
+
+def test_charts_follow_the_run():
+    v = built(LiveSource(model()))
+    v.advance(5)
+    v.draw()
+    load, pv, imp, exp = v._grid_lines
+    assert len(load.get_xdata()) == 6
+    total = sum(v.history["load"])
+    assert total == pytest.approx(
+        sum(v.houses_history[i]["load"][k] for i in v._ids for k in range(6))
+    )
+    assert len(v._price_lines[0].get_ydata()) == 6
+
+
+def test_house_chart_shows_selected_house():
+    v = built(LiveSource(model()))
+    assert all(len(line.get_xdata()) == 0 for line in v._house_lines)
+    v.advance(3)
+    v.select_house(2)
+    v.draw()
+    load = v._house_lines[0].get_ydata()
+    assert len(load) == 4 and load[-1] == pytest.approx(v._house(2)["load_kwh"])
+    assert "Дом 2" in v.ax_house.get_title()
