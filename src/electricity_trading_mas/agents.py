@@ -163,8 +163,9 @@ class House(MailboxAgent):
             line_loading=self.line_loading,
         )
         action = self.strategy.decide(obs)
-        if action.battery_setpoint_kw is not None:
-            flow = self._flow(load - pv, action.battery_setpoint_kw)
+        setpoint = action.battery_setpoint_kw
+        if setpoint is not None and math.isfinite(setpoint):
+            flow = self._flow(load - pv, setpoint)
         self.battery_flow_kwh = flow
         self.net_kwh = load - pv + flow
         self.order = action.order

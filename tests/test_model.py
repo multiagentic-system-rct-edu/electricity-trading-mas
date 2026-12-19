@@ -190,3 +190,26 @@ def test_house_state_attributes_after_step():
         for a in ("load_kwh_now", "pv_kwh_now", "net_kwh", "line_loading", "soc_kwh"):
             v = getattr(h, a)
             assert v is None or math.isfinite(v)
+
+
+def test_strategy_groups_not_tied_to_house_order():
+    cfg = load_config(
+        None,
+        [*BASE, "houses.count=20",
+         "strategies=[{name: truthful_test, share: 0.5}, {name: passive, share: 0.5}]"],
+    )  # fmt: skip
+    names = [h.strategy_name for h in EnergyMarketModel(cfg).houses]
+    assert names.count("passive") == 10
+    assert names != sorted(names) and names != sorted(names, reverse=True)
+
+
+@register("nan_setpoint_test")
+class NanSetpoint(Truthful):
+    def decide(self, obs):
+        return Action(super().decide(obs).order, battery_setpoint_kw=math.nan)
+
+
+def test_nan_battery_setpoint_ignored():
+    h = run("strategies=[{name: nan_setpoint_test, share: 1.0}]")["houses"]
+    assert not h[["battery_flow_kwh", "grid_import_kwh", "paid"]].isna().any().any()
+    assert not h[h.house_type == "pv_battery"].soc_kwh.isna().any()

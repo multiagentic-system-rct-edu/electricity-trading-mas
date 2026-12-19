@@ -19,14 +19,17 @@ from electricity_trading_mas.weather import weather_series
 
 
 def assign_strategies(
-    strategies: list[StrategyAssignment], house_ids: list[int]
+    strategies: list[StrategyAssignment],
+    house_ids: list[int],
+    rng: np.random.Generator,
 ) -> dict[int, StrategyAssignment]:
-    """Map houses to strategies: listed houses first, then shares in id order.
+    """Map houses to strategies: listed houses first, then shares in random order.
 
+    Random order keeps strategy groups from sitting on one part of the feeder.
     Houses left over when shares sum below 1 get ``passive``.
     """
     out = {h: s for s in strategies for h in s.houses or []}
-    rest = [h for h in sorted(house_ids) if h not in out]
+    rest = [int(h) for h in rng.permutation([h for h in house_ids if h not in out])]
     shared = [s for s in strategies if s.share is not None]
     total = sum(s.share or 0.0 for s in shared)
     if total < 1:
@@ -55,9 +58,9 @@ class EnergyMarketModel(mesa.Model):
         self.index = simulation_index(config.run, config.location.timezone)
         step_hours = config.run.step_minutes / 60
         count = config.houses.count
-        weather_seq, population_seq, *house_seqs = np.random.SeedSequence(seed).spawn(
-            2 + count
-        )
+        weather_seq, population_seq, assign_seq, *house_seqs = np.random.SeedSequence(
+            seed
+        ).spawn(3 + count)
         weather = weather_series(
             config.weather,
             config.location,
@@ -67,7 +70,9 @@ class EnergyMarketModel(mesa.Model):
         prices = grid_prices(config.tariff, self.index)
         specs = build_house_specs(config.houses, np.random.default_rng(population_seq))
         self.network = build_network(config.network, [s.id for s in specs])
-        assigned = assign_strategies(config.strategies, [s.id for s in specs])
+        assigned = assign_strategies(
+            config.strategies, [s.id for s in specs], np.random.default_rng(assign_seq)
+        )
         injected = strategies or {}
 
         self.market = Market(self, config, prices)
