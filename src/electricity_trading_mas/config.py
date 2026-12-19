@@ -131,7 +131,7 @@ class LoadConfig(_Model):
 HouseType = Literal["consumer", "pv", "pv_battery"]
 
 
-class _HouseParams(_Model):
+class HouseParams(_Model):
     type: HouseType
     load: LoadConfig = LoadConfig()
     pv: PVConfig | None = None
@@ -148,11 +148,11 @@ class _HouseParams(_Model):
         return self
 
 
-class HouseTypeConfig(_HouseParams):
+class HouseTypeConfig(HouseParams):
     share: float
 
 
-class ExplicitHouse(_HouseParams):
+class ExplicitHouse(HouseParams):
     id: int
 
 
