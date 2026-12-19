@@ -44,8 +44,12 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["pvlib.*", "demandlib.*"]
+module = ["pvlib.*", "demandlib.*", "mesa.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["electricity_trading_mas.agents", "electricity_trading_mas.model"]
+disallow_subclassing_any = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

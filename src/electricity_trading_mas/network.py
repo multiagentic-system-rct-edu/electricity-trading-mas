@@ -123,6 +123,15 @@ def curtail_exports(
     return cut
 
 
+def trade_legs(net: Network, seller: int, buyer: int) -> list[tuple[str, bool]]:
+    """Return ``(line, upward)`` for each line between seller and buyer."""
+    up = net.path(net.house_node[seller])
+    down = net.path(net.house_node[buyer])
+    shared = set(up) & set(down)
+    legs = [(line, True) for line in up if line not in shared]
+    return legs + [(line, False) for line in down if line not in shared]
+
+
 def apply_trade_limits(
     net: Network, trades: Sequence[Trade], step_hours: float, factor: float
 ) -> tuple[list[Trade], dict[str, float]]:
@@ -134,11 +143,7 @@ def apply_trade_limits(
     used = dict.fromkeys(net.parent, 0.0)
     out = []
     for t in trades:
-        up = net.path(net.house_node[t.seller])
-        down = net.path(net.house_node[t.buyer])
-        shared = set(up) & set(down)
-        legs = [(line, True) for line in up if line not in shared]
-        legs += [(line, False) for line in down if line not in shared]
+        legs = trade_legs(net, t.seller, t.buyer)
         for leg in legs:
             left.setdefault(leg, net.capacity_kw[leg[0]] * step_hours * factor)
         q = min([t.quantity, *(left[leg] for leg in legs)])

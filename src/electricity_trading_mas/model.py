@@ -1,0 +1,187 @@
+"""The Mesa model: builds the world from config and runs the step phases."""
+
+from collections.abc import Mapping
+from datetime import datetime
+
+import mesa
+import numpy as np
+
+from electricity_trading_mas.agents import GridOperator, House, Market
+from electricity_trading_mas.config import SimConfig, StrategyAssignment
+from electricity_trading_mas.houses import build_house_specs, largest_remainder
+from electricity_trading_mas.log import StepLog
+from electricity_trading_mas.network import build_network
+from electricity_trading_mas.profiles import load_energy, pv_energy
+from electricity_trading_mas.strategy import Strategy, make_strategy
+from electricity_trading_mas.tariff import grid_prices
+from electricity_trading_mas.timeindex import simulation_index
+from electricity_trading_mas.weather import weather_series
+
+
+def assign_strategies(
+    strategies: list[StrategyAssignment], house_ids: list[int]
+) -> dict[int, StrategyAssignment]:
+    """Map houses to strategies: listed houses first, then shares in id order.
+
+    Houses left over when shares sum below 1 get ``passive``.
+    """
+    out = {h: s for s in strategies for h in s.houses or []}
+    rest = [h for h in sorted(house_ids) if h not in out]
+    shared = [s for s in strategies if s.share is not None]
+    total = sum(s.share or 0.0 for s in shared)
+    if total < 1:
+        shared.append(StrategyAssignment(name="passive", share=1 - total))
+    counts = largest_remainder([s.share or 0.0 for s in shared], len(rest))
+    it = iter(rest)
+    for s, n in zip(shared, counts, strict=True):
+        for _ in range(n):
+            out[next(it)] = s
+    return out
+
+
+class EnergyMarketModel(mesa.Model):
+    """Local energy market: houses, a market and a grid operator.
+
+    ``strategies`` maps house ids to existing strategy objects, which replace
+    the configured ones (e.g. to keep learned state across runs).
+    """
+
+    def __init__(
+        self, config: SimConfig, strategies: Mapping[int, Strategy] | None = None
+    ) -> None:
+        seed = config.run.seed
+        super().__init__(rng=seed)
+        self.config = config
+        self.index = simulation_index(config.run, config.location.timezone)
+        step_hours = config.run.step_minutes / 60
+        count = config.houses.count
+        weather_seq, population_seq, *house_seqs = np.random.SeedSequence(seed).spawn(
+            2 + count
+        )
+        weather = weather_series(
+            config.weather,
+            config.location,
+            self.index,
+            np.random.default_rng(weather_seq),
+        )
+        prices = grid_prices(config.tariff, self.index)
+        specs = build_house_specs(config.houses, np.random.default_rng(population_seq))
+        self.network = build_network(config.network, [s.id for s in specs])
+        assigned = assign_strategies(config.strategies, [s.id for s in specs])
+        injected = strategies or {}
+
+        self.market = Market(self, config, prices)
+        self.grid_operator = GridOperator(self, config, self.network, step_hours)
+        self.houses: list[House] = []
+        for spec, seq in zip(specs, house_seqs, strict=True):
+            load_rng, strategy_rng = (np.random.default_rng(s) for s in seq.spawn(2))
+            load = load_energy(spec, self.index, step_hours, load_rng)
+            pv = (
+                pv_energy(spec.pv, weather, step_hours)
+                if spec.pv
+                else np.zeros(len(self.index))
+            )
+            a = assigned[spec.id]
+            if spec.id in injected:
+                strategy, name = injected[spec.id], type(injected[spec.id]).__name__
+            else:
+                strategy, name = make_strategy(a.name, a.params, strategy_rng), a.name
+            house = House(self, spec, strategy, name, load, pv, step_hours)
+            house.market, house.grid_operator = self.market, self.grid_operator
+            self.houses.append(house)
+        by_id = {h.spec.id: h for h in self.houses}
+        self.market.houses = self.grid_operator.houses = by_id
+        self.market.grid_operator = self.grid_operator
+        self.grid_operator.market = self.market
+
+        run_id = config.output.run_id or f"{datetime.now():%Y%m%d-%H%M%S}-seed{seed}"
+        self.log = StepLog(run_id, seed)
+        self.step_index = 0
+        self.running = True
+
+    def step(self) -> None:
+        """Run one step through all phases, in order."""
+        if not self.running:
+            return
+        t = self.step_index
+        self.market.broadcast(t)
+        for h in self.houses:
+            h.decide(t)
+        self.grid_operator.check_physical(t)
+        for h in self.houses:
+            h.submit_order()
+        self.market.clear(t)
+        if self.config.network.trade_limits:
+            self.grid_operator.limit_trades()
+        self.market.distribute()
+        for h in self.houses:
+            h.settle(t)
+        self._log(t)
+        self.step_index += 1
+        self.running = self.step_index < len(self.index)
+
+    def run(self) -> StepLog:
+        """Run to the end and return the log."""
+        while self.running:
+            self.step()
+        return self.log
+
+    def _log(self, t: int) -> None:
+        ts = self.index[t]
+        log = self.log
+        for h in self.houses:
+            o, f = h.order, h.fill
+            log.add("houses", t, ts, {
+                "house_id": h.spec.id,
+                "house_type": h.spec.type,
+                "strategy": h.strategy_name,
+                "load_kwh": h.load_kwh_now,
+                "pv_kwh": h.pv_kwh_now,
+                "curtailed_kwh": h.curtailed_kwh,
+                "battery_flow_kwh": h.battery_flow_kwh,
+                "soc_kwh": h.soc_kwh,
+                "order_side": o.side if o else None,
+                "order_price": o.price if o else None,
+                "order_quantity": o.quantity if o else None,
+                "filled_kwh": f.quantity if f else 0.0,
+                "fill_price": f.price if f else None,
+                "grid_import_kwh": h.grid_import_kwh,
+                "grid_export_kwh": h.grid_export_kwh,
+                "paid": h.paid,
+                "received": h.received,
+                "line_loading": h.line_loading,
+            })  # fmt: skip
+        m = self.market
+        cleared = sum(x.quantity for x in m.trades_cleared)
+        final = sum(x.quantity for x in m.trades_final)
+        log.add("market", t, ts, {
+            "mechanism": self.config.market.mechanism,
+            "buyer_price": m.buyer_price,
+            "seller_price": m.seller_price,
+            "volume_kwh": final,
+            "volume_cut_kwh": cleared - final,
+            "n_bids": sum(o.side == "buy" for o in m.orders),
+            "n_asks": sum(o.side == "sell" for o in m.orders),
+            "budget_surplus": sum(
+                x.quantity * (x.buyer_price - x.seller_price) for x in m.trades_final
+            ),
+        })  # fmt: skip
+        g = self.grid_operator
+        for line, flow in g.flows.items():
+            log.add("lines", t, ts, {
+                "line": line,
+                "flow_kwh": flow,
+                "capacity_kw": self.network.capacity_kw[line],
+                "curtailed_kwh": g.curtailed_by_line[line],
+                "trade_used_kwh": g.trade_used.get(line, 0.0),
+                "trade_cut_kwh": g.trade_cut[line],
+            })  # fmt: skip
+        for before, after in zip(m.trades_cleared, m.trades_final, strict=True):
+            log.add("trades", t, ts, {
+                "seller": before.seller,
+                "buyer": before.buyer,
+                "quantity_cleared": before.quantity,
+                "quantity_final": after.quantity,
+                "buyer_price": before.buyer_price,
+                "seller_price": before.seller_price,
+            })  # fmt: skip
