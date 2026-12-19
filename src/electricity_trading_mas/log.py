@@ -12,7 +12,7 @@ COLUMNS: dict[str, list[str]] = {
         "house_id", "house_type", "strategy", "load_kwh", "pv_kwh", "curtailed_kwh",
         "battery_flow_kwh", "soc_kwh", "order_side", "order_price", "order_quantity",
         "filled_kwh", "fill_price", "grid_import_kwh", "grid_export_kwh", "paid",
-        "received", "line_loading",
+        "received", "balance", "line_loading",
     ],
     "market": [
         "mechanism", "buyer_price", "seller_price", "volume_kwh", "volume_cut_kwh",

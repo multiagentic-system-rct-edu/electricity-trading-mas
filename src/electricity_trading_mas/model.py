@@ -154,6 +154,7 @@ class EnergyMarketModel(mesa.Model):
                 "grid_export_kwh": h.grid_export_kwh,
                 "paid": h.paid,
                 "received": h.received,
+                "balance": h.balance,
                 "line_loading": h.line_loading,
             })  # fmt: skip
         m = self.market

@@ -26,6 +26,7 @@ OBS = Observation(
     last_seller_price=None,
     last_volume_kwh=0.0,
     line_loading=0.0,
+    balance=0.0,
 )
 
 

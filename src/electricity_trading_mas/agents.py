@@ -107,6 +107,7 @@ class House(MailboxAgent):
         self.grid_operator: GridOperator | None = None
         self.soc_kwh: float | None = spec.soc_initial_kwh if spec.battery else None
         self.line_loading = 0.0
+        self.balance = 0.0
         self._clear_step_state()
 
     def _clear_step_state(self) -> None:
@@ -161,6 +162,7 @@ class House(MailboxAgent):
             last_seller_price=info.last_seller_price,
             last_volume_kwh=info.last_volume_kwh,
             line_loading=self.line_loading,
+            balance=self.balance,
         )
         action = self.strategy.decide(obs)
         setpoint = action.battery_setpoint_kw
@@ -212,6 +214,7 @@ class House(MailboxAgent):
         self.received = (local if sold else 0.0) + (
             self.grid_export_kwh * self._info.feed_in_price
         )
+        self.balance += self.received - self.paid
         if self.spec.battery and self.soc_kwh is not None:
             self.soc_kwh = next_soc(
                 self.spec.battery, self.soc_kwh, self.battery_flow_kwh, self.step_hours
@@ -225,6 +228,7 @@ class House(MailboxAgent):
                 grid_export_kwh=self.grid_export_kwh,
                 paid=self.paid,
                 received=self.received,
+                balance=self.balance,
                 soc_kwh=self.soc_kwh,
             )
         )

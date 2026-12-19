@@ -223,3 +223,20 @@ def test_trade_limit_mode_reject():
     assert ((t.quantity_final == 0) | (t.quantity_final == t.quantity_cleared)).all()
     assert (t.quantity_final == 0).any()
 
+
+def test_balance_is_running_money_and_seen_by_strategy():
+    seen = []
+
+    class Spy(Truthful):
+        def decide(self, obs):
+            seen.append(obs.balance)
+            return super().decide(obs)
+
+    h = run(
+        "strategies=[{name: truthful_test, share: 1.0}]",
+        strategies={0: Spy(None, None)},
+    )["houses"]
+    h0 = h[h.house_id == 0]
+    expected = (h0.received - h0.paid).cumsum()
+    assert np.allclose(h0.balance, expected)
+    assert seen == pytest.approx([0.0, *expected.iloc[:-1]])

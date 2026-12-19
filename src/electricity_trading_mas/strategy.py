@@ -17,6 +17,7 @@ class Observation:
 
     ``net_kwh`` is the residual after the default battery rule (+ deficit).
     ``line_loading`` is the previous step's highest loading on its path.
+    ``balance`` is money received minus paid over all previous steps.
     """
 
     step: int
@@ -35,6 +36,7 @@ class Observation:
     last_seller_price: float | None
     last_volume_kwh: float
     line_loading: float
+    balance: float
 
 
 @dataclass(frozen=True)
@@ -56,6 +58,7 @@ class StepResult:
     grid_export_kwh: float
     paid: float
     received: float
+    balance: float
     soc_kwh: float | None
 
 
