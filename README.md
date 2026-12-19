@@ -22,6 +22,17 @@ uv run lem-sim
 uv run lem-sim --config configs/default.yaml --set houses.count=30 --set weather.scenario=overcast
 ```
 
+Watch a run live, or replay a finished run folder:
+
+```sh
+uv run lem-sim --view
+uv run lem-sim --replay results/<run_id>
+```
+
+The viewer shows the feeder with line loading and a card for the clicked house.
+Keys: space pause/play, right arrow one step, 1/2/3 play 1/2/10 steps per frame.
+With `--view`, only the steps watched before closing the window are written.
+
 `--set key.path=value` overrides any setting in the config (list items by index,
 e.g. `houses.types.0.share=0.5`). Settings are documented in `configs/default.yaml`.
 
