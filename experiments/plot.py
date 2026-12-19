@@ -134,7 +134,7 @@ def main() -> None:
             if metric in set(s.metric) and {"market.mechanism", "strategies"} <= cols:
                 bars(s, metric, plots / f"{metric}.png")
     strategies = out / "strategies.csv"
-    if strategies.exists():
+    if strategies.exists() and "strategies" in pd.read_csv(strategies, nrows=0):
         s = pd.read_csv(strategies, keep_default_na=False, na_values=[""])
         mixed = s[s.strategies == "mixed"].drop(columns="strategies")
         if len(mixed):
