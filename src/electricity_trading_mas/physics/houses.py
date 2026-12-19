@@ -4,7 +4,6 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from electricity_trading_mas.battery import BatteryParams
 from electricity_trading_mas.config import (
     BatteryConfig,
     HouseParams,
@@ -13,6 +12,7 @@ from electricity_trading_mas.config import (
     PVConfig,
     sample,
 )
+from electricity_trading_mas.physics.battery import BatteryParams
 
 
 @dataclass(frozen=True)

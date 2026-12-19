@@ -5,8 +5,8 @@ import pandas as pd
 import pvlib
 from demandlib import bdew
 
-from electricity_trading_mas.houses import HouseSpec, PVParams
-from electricity_trading_mas.timeindex import read_timeseries, to_step
+from electricity_trading_mas.physics.houses import HouseSpec, PVParams
+from electricity_trading_mas.physics.timeindex import read_timeseries, to_step
 
 LOAD_PROFILES = {"h25": bdew.H25, "g25": bdew.G25, "l25": bdew.L25}
 

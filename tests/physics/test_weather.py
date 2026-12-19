@@ -6,10 +6,10 @@ import pandas as pd
 import pytest
 
 from electricity_trading_mas.config import LocationConfig, RunConfig, WeatherConfig
-from electricity_trading_mas.timeindex import simulation_index
-from electricity_trading_mas.weather import weather_series
+from electricity_trading_mas.physics.timeindex import simulation_index
+from electricity_trading_mas.physics.weather import weather_series
 
-DATA = Path(__file__).parent / "data"
+DATA = Path(__file__).parents[1] / "data"
 LOC = LocationConfig()
 TZ = LOC.timezone
 

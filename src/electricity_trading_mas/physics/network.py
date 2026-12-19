@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 import pandas as pd
 
 from electricity_trading_mas.config import NetworkConfig
-from electricity_trading_mas.market import Trade
+from electricity_trading_mas.market.clearing import Trade
 
 ROOT = "grid"
 EPS = 1e-12

@@ -1,7 +1,11 @@
 import numpy as np
 import pytest
 
-from electricity_trading_mas.battery import BatteryParams, battery_flow, next_soc
+from electricity_trading_mas.physics.battery import (
+    BatteryParams,
+    battery_flow,
+    next_soc,
+)
 
 P = BatteryParams(10, 5, 0.95, 0.95, 0.1, 1.0)
 

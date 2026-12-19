@@ -3,8 +3,8 @@ from datetime import date, time
 import pytest
 
 from electricity_trading_mas.config import RunConfig, TariffConfig, TariffPeriod
-from electricity_trading_mas.tariff import grid_prices
-from electricity_trading_mas.timeindex import simulation_index
+from electricity_trading_mas.market.tariff import grid_prices
+from electricity_trading_mas.physics.timeindex import simulation_index
 
 TZ = "Europe/Warsaw"
 

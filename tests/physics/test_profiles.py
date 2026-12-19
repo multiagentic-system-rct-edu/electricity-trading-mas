@@ -10,10 +10,10 @@ from electricity_trading_mas.config import (
     RunConfig,
     WeatherConfig,
 )
-from electricity_trading_mas.houses import HouseSpec, PVParams
-from electricity_trading_mas.profiles import load_energy, pv_energy
-from electricity_trading_mas.timeindex import simulation_index
-from electricity_trading_mas.weather import weather_series
+from electricity_trading_mas.physics.houses import HouseSpec, PVParams
+from electricity_trading_mas.physics.profiles import load_energy, pv_energy
+from electricity_trading_mas.physics.timeindex import simulation_index
+from electricity_trading_mas.physics.weather import weather_series
 
 TZ = "Europe/Warsaw"
 PV = PVParams(5.0, 30.0, 180.0, -0.004, 0.14, 0.96)

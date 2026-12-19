@@ -22,8 +22,8 @@ from matplotlib.backend_bases import MouseEvent
 from matplotlib.collections import LineCollection
 from matplotlib.widgets import Button
 
-from electricity_trading_mas.model import EnergyMarketModel
-from electricity_trading_mas.network import network_frame
+from electricity_trading_mas.physics.network import network_frame
+from electricity_trading_mas.simulation.model import EnergyMarketModel
 
 GREEN, YELLOW, RED, GREY = "#5cb85c", "#f0ad4e", "#d9534f", "#bbbbbb"
 BATTERY_EDGE = "#1f4e9c"

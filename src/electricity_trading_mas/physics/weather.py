@@ -5,7 +5,7 @@ import pandas as pd
 import pvlib
 
 from electricity_trading_mas.config import LocationConfig, WeatherConfig
-from electricity_trading_mas.timeindex import read_timeseries, step_of, to_step
+from electricity_trading_mas.physics.timeindex import read_timeseries, step_of, to_step
 
 SCENARIOS: dict[str, tuple[float, float, float]] = {
     "clear": (0.95, 0.03, 0.9),

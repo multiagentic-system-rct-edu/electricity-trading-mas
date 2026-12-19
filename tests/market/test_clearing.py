@@ -1,7 +1,13 @@
 import numpy as np
 import pytest
 
-from electricity_trading_mas.market import Fill, Order, Trade, clear, fills_from_trades
+from electricity_trading_mas.market.clearing import (
+    Fill,
+    Order,
+    Trade,
+    clear,
+    fills_from_trades,
+)
 
 B = [Order(1, "buy", 0.30, 2), Order(2, "buy", 0.25, 1), Order(3, "buy", 0.15, 1)]
 S = [Order(4, "sell", 0.10, 1), Order(5, "sell", 0.20, 2), Order(6, "sell", 0.28, 1)]

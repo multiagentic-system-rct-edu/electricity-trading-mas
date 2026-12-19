@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 from electricity_trading_mas.config import TariffConfig
-from electricity_trading_mas.timeindex import read_timeseries
+from electricity_trading_mas.physics.timeindex import read_timeseries
 
 
 def grid_prices(cfg: TariffConfig, index: pd.DatetimeIndex) -> pd.DataFrame:

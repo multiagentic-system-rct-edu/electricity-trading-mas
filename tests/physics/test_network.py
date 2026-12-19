@@ -3,8 +3,8 @@ import math
 import pytest
 
 from electricity_trading_mas.config import EdgeConfig, NetworkConfig
-from electricity_trading_mas.market import Trade
-from electricity_trading_mas.network import (
+from electricity_trading_mas.market.clearing import Trade
+from electricity_trading_mas.physics.network import (
     apply_trade_limits,
     build_network,
     curtail_exports,

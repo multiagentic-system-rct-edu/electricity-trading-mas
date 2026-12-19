@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from electricity_trading_mas.strategy import (
+from electricity_trading_mas.strategies import (
     Action,
     Observation,
     make_strategy,

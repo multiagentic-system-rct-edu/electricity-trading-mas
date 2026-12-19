@@ -9,8 +9,8 @@ import yaml
 from pydantic import ValidationError
 
 from electricity_trading_mas.config import load_config
-from electricity_trading_mas.model import EnergyMarketModel
-from electricity_trading_mas.network import network_frame
+from electricity_trading_mas.physics.network import network_frame
+from electricity_trading_mas.simulation.model import EnergyMarketModel
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -31,7 +31,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--replay", type=Path, metavar="RUN_DIR", help="replay a run folder")
     args = p.parse_args(argv)
     if args.replay:
-        from electricity_trading_mas.viewer import ReplaySource, Viewer
+        from electricity_trading_mas.analytics.viewer import ReplaySource, Viewer
 
         Viewer(ReplaySource(args.replay)).show()
         return 0
@@ -42,7 +42,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     model = EnergyMarketModel(cfg)
     if args.view:
-        from electricity_trading_mas.viewer import LiveSource, Viewer
+        from electricity_trading_mas.analytics.viewer import LiveSource, Viewer
 
         Viewer(LiveSource(model)).show()
     log = model.log if args.view else model.run()

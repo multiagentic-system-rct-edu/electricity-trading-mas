@@ -7,8 +7,8 @@ from typing import Any, Protocol
 import numpy as np
 import pandas as pd
 
-from electricity_trading_mas.battery import BatteryParams
-from electricity_trading_mas.market import Fill, Order
+from electricity_trading_mas.market.clearing import Fill, Order
+from electricity_trading_mas.physics.battery import BatteryParams
 
 
 @dataclass(frozen=True)
@@ -97,18 +97,3 @@ def make_strategy(
     if name not in _REGISTRY:
         raise KeyError(f"unknown strategy {name!r}; known: {sorted(_REGISTRY)}")
     return _REGISTRY[name](params, rng)
-
-
-@register("passive")
-class Passive:
-    """Sends no order; everything settles with the grid."""
-
-    def __init__(self, params: Mapping[str, Any], rng: np.random.Generator) -> None:
-        pass
-
-    def decide(self, obs: Observation) -> Action:
-        """Return an empty action."""
-        return Action()
-
-    def on_result(self, result: StepResult) -> None:
-        """Ignore the result."""

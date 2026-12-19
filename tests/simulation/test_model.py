@@ -5,9 +5,9 @@ import pandas as pd
 import pytest
 
 from electricity_trading_mas.config import load_config
-from electricity_trading_mas.market import Order
-from electricity_trading_mas.model import EnergyMarketModel
-from electricity_trading_mas.strategy import Action, register
+from electricity_trading_mas.market.clearing import Order
+from electricity_trading_mas.simulation.model import EnergyMarketModel
+from electricity_trading_mas.strategies import Action, register
 
 BASE = ["houses.count=6", "run.days=2", "run.step_minutes=60", "output.run_id=test"]
 

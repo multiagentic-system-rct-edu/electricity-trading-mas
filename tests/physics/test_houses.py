@@ -10,7 +10,7 @@ from electricity_trading_mas.config import (
     LoadConfig,
     PVConfig,
 )
-from electricity_trading_mas.houses import build_house_specs
+from electricity_trading_mas.physics.houses import build_house_specs
 
 
 def specs(seed=0, **kw):

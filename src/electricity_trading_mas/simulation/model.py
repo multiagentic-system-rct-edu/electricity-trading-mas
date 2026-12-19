@@ -6,16 +6,16 @@ from datetime import datetime
 import mesa
 import numpy as np
 
-from electricity_trading_mas.agents import GridOperator, House, Market
+from electricity_trading_mas.analytics.log import StepLog
 from electricity_trading_mas.config import SimConfig, StrategyAssignment
-from electricity_trading_mas.houses import build_house_specs, largest_remainder
-from electricity_trading_mas.log import StepLog
-from electricity_trading_mas.network import build_network
-from electricity_trading_mas.profiles import load_energy, pv_energy
-from electricity_trading_mas.strategy import Strategy, make_strategy
-from electricity_trading_mas.tariff import grid_prices
-from electricity_trading_mas.timeindex import simulation_index
-from electricity_trading_mas.weather import weather_series
+from electricity_trading_mas.market.tariff import grid_prices
+from electricity_trading_mas.physics.houses import build_house_specs, largest_remainder
+from electricity_trading_mas.physics.network import build_network
+from electricity_trading_mas.physics.profiles import load_energy, pv_energy
+from electricity_trading_mas.physics.timeindex import simulation_index
+from electricity_trading_mas.physics.weather import weather_series
+from electricity_trading_mas.simulation.agents import GridOperator, House, Market
+from electricity_trading_mas.strategies import Strategy, make_strategy
 
 
 def assign_strategies(

@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from electricity_trading_mas.log import COLUMNS, StepLog
+from electricity_trading_mas.analytics.log import COLUMNS, StepLog
 
 TS = pd.date_range("2026-06-01", periods=3, freq="15min", tz="Europe/Warsaw")
 

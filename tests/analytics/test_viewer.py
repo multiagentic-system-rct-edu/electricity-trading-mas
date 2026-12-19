@@ -6,15 +6,15 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 
-from electricity_trading_mas.cli import main  # noqa: E402
-from electricity_trading_mas.config import load_config  # noqa: E402
-from electricity_trading_mas.model import EnergyMarketModel  # noqa: E402
-from electricity_trading_mas.viewer import (  # noqa: E402
+from electricity_trading_mas.analytics.viewer import (  # noqa: E402
     LiveSource,
     ReplaySource,
     Viewer,
     loading_color,
 )
+from electricity_trading_mas.cli import main  # noqa: E402
+from electricity_trading_mas.config import load_config  # noqa: E402
+from electricity_trading_mas.simulation.model import EnergyMarketModel  # noqa: E402
 
 SETS = ["houses.count=6", "run.days=1", "run.step_minutes=60", "output.run_id=v"]
 
