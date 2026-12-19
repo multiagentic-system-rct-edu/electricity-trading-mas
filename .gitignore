@@ -8,3 +8,14 @@ wheels/
 
 # Virtual environments
 .venv
+
+# IDE and tooling
+.idea/
+.superpowers/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Generated outputs
+physics_model/output/
+physics_model/*.csv
