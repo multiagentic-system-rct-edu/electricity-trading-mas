@@ -5,6 +5,9 @@ panels and batteries, trade surplus energy with each other in a double auction
 instead of only with the grid. This package is the environment: houses, weather,
 grid tariff, feeder lines with capacity limits, and the market. Strategies plug in.
 
+The physical model, step order and assumptions are described in
+[docs/physical-model.md](docs/physical-model.md) (in Russian).
+
 ## Requirements
 
 Python 3.12, [uv](https://docs.astral.sh/uv/), about 1 GB of disk space.
