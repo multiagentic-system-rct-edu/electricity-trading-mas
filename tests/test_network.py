@@ -159,3 +159,14 @@ def test_cycle_rejected():
         build_network(
             NetworkConfig(topology="explicit", edges=edges, house_buses={1: "A"}), [1]
         )
+
+
+def test_trade_limits_reject_drops_trades_that_do_not_fit():
+    t, used = apply_trade_limits(
+        fixture(),
+        [Trade(1, 3, 5, 0.2, 0.2), Trade(2, 3, 4, 0.2, 0.2), Trade(2, 3, 1, 0.2, 0.2)],
+        1,
+        1.0,
+        reject=True,
+    )
+    assert [x.quantity for x in t] == [5, 0, 1] and used["A"] == 6

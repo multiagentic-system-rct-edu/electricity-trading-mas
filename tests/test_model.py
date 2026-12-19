@@ -213,3 +213,13 @@ def test_nan_battery_setpoint_ignored():
     h = run("strategies=[{name: nan_setpoint_test, share: 1.0}]")["houses"]
     assert not h[["battery_flow_kwh", "grid_import_kwh", "paid"]].isna().any().any()
     assert not h[h.house_type == "pv_battery"].soc_kwh.isna().any()
+
+
+def test_trade_limit_mode_reject():
+    f = run("network.line_capacity_kw=0.05", "network.physical_curtailment=false",
+            "network.trade_limit_mode=reject",
+            "strategies=[{name: truthful_test, share: 1.0}]")  # fmt: skip
+    t = f["trades"]
+    assert ((t.quantity_final == 0) | (t.quantity_final == t.quantity_cleared)).all()
+    assert (t.quantity_final == 0).any()
+

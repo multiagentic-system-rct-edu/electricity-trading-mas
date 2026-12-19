@@ -133,10 +133,15 @@ def trade_legs(net: Network, seller: int, buyer: int) -> list[tuple[str, bool]]:
 
 
 def apply_trade_limits(
-    net: Network, trades: Sequence[Trade], step_hours: float, factor: float
+    net: Network,
+    trades: Sequence[Trade],
+    step_hours: float,
+    factor: float,
+    reject: bool = False,
 ) -> tuple[list[Trade], dict[str, float]]:
     """Shrink trades in order to the capacity left on their path, per direction.
 
+    With ``reject`` a trade that does not fit whole is cut to zero.
     Returns the limited trades and the trade energy used per line.
     """
     left: dict[tuple[str, bool], float] = {}
@@ -148,6 +153,8 @@ def apply_trade_limits(
             left.setdefault(leg, net.capacity_kw[leg[0]] * step_hours * factor)
         q = min([t.quantity, *(left[leg] for leg in legs)])
         q = max(q, 0.0)
+        if reject and q < t.quantity:
+            q = 0.0
         for leg in legs:
             left[leg] -= q
             used[leg[0]] += q

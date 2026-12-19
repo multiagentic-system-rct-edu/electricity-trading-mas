@@ -335,7 +335,11 @@ class GridOperator(MailboxAgent):
         """Shrink received trades to line capacity and send them back."""
         trades = self.take(Trade)
         final, self.trade_used = apply_trade_limits(
-            self.network, trades, self.step_hours, self.cfg.trade_capacity_factor
+            self.network,
+            trades,
+            self.step_hours,
+            self.cfg.trade_capacity_factor,
+            self.cfg.trade_limit_mode == "reject",
         )
         for before, after in zip(trades, final, strict=True):
             for line, _ in trade_legs(self.network, before.seller, before.buyer):

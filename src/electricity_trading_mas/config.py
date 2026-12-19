@@ -227,6 +227,7 @@ class NetworkConfig(_Model):
     physical_curtailment: bool = True
     trade_limits: bool = True
     trade_capacity_factor: float = 1.0
+    trade_limit_mode: Literal["shrink", "reject"] = "shrink"
 
     @model_validator(mode="after")
     def _check(self) -> Self:

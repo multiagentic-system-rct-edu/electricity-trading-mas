@@ -82,6 +82,7 @@ network:
   physical_curtailment: true
   trade_limits: true
   trade_capacity_factor: 1.0
+  trade_limit_mode: shrink  # shrink: cut a trade to what fits | reject: drop it
 
 market:
   mechanism: double_auction # grid_only | double_auction
