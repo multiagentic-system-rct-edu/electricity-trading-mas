@@ -162,6 +162,8 @@ class EnergyMarketModel(mesa.Model):
         final = sum(x.quantity for x in m.trades_final)
         log.add("market", t, ts, {
             "mechanism": self.config.market.mechanism,
+            "retail_price": float(m.prices["retail"].iloc[t]),
+            "feed_in_price": float(m.prices["feed_in"].iloc[t]),
             "buyer_price": m.buyer_price,
             "seller_price": m.seller_price,
             "volume_kwh": final,

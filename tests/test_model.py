@@ -240,3 +240,11 @@ def test_balance_is_running_money_and_seen_by_strategy():
     expected = (h0.received - h0.paid).cumsum()
     assert np.allclose(h0.balance, expected)
     assert seen == pytest.approx([0.0, *expected.iloc[:-1]])
+
+
+def test_market_log_has_tariff():
+    m = run()["market"]
+    hour = m.timestamp.dt.hour
+    day = (hour >= 7) & (hour < 22)
+    assert (m.retail_price[day] == 0.30).all() and (m.retail_price[~day] == 0.20).all()
+    assert (m.feed_in_price == 0.08).all()

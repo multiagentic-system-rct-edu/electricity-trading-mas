@@ -15,8 +15,8 @@ COLUMNS: dict[str, list[str]] = {
         "received", "balance", "line_loading",
     ],
     "market": [
-        "mechanism", "buyer_price", "seller_price", "volume_kwh", "volume_cut_kwh",
-        "n_bids", "n_asks", "budget_surplus",
+        "mechanism", "retail_price", "feed_in_price", "buyer_price", "seller_price",
+        "volume_kwh", "volume_cut_kwh", "n_bids", "n_asks", "budget_surplus",
     ],
     "lines": [
         "line", "flow_kwh", "capacity_kw", "curtailed_kwh", "trade_used_kwh",
