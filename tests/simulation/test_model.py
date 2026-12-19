@@ -273,3 +273,18 @@ def test_order_prices_clipped_to_tariff():
     t = f["market"].dropna(subset=["buyer_price"])
     assert (t.buyer_price <= t.retail_price + 1e-12).all()
     assert (t.seller_price >= t.feed_in_price - 1e-12).all()
+
+
+def test_continuous_mechanism_trades_and_balances():
+    args = (
+        "market.mechanism=continuous",
+        "strategies=[{name: truthful_test, share: 1.0}]",
+    )
+    a, b = run(*args), run(*args)
+    h = a["houses"]
+    assert (a["market"].volume_kwh > 0).any()
+    bought = np.where(h.order_side == "buy", h.filled_kwh, 0.0)
+    sold = np.where(h.order_side == "sell", h.filled_kwh, 0.0)
+    rhs = bought + h.grid_import_kwh - sold - h.grid_export_kwh
+    assert np.allclose(residual(h), rhs, atol=1e-9)
+    pd.testing.assert_frame_equal(a["trades"], b["trades"])

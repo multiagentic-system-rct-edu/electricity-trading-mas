@@ -58,9 +58,9 @@ class EnergyMarketModel(mesa.Model):
         self.index = simulation_index(config.run, config.location.timezone)
         step_hours = config.run.step_minutes / 60
         count = config.houses.count
-        weather_seq, population_seq, assign_seq, *house_seqs = np.random.SeedSequence(
-            seed
-        ).spawn(3 + count)
+        weather_seq, population_seq, assign_seq, *house_seqs, market_seq = (
+            np.random.SeedSequence(seed).spawn(4 + count)
+        )
         weather = weather_series(
             config.weather,
             config.location,
@@ -75,7 +75,7 @@ class EnergyMarketModel(mesa.Model):
         )
         injected = strategies or {}
 
-        self.market = Market(self, config, prices)
+        self.market = Market(self, config, prices, np.random.default_rng(market_seq))
         self.grid_operator = GridOperator(self, config, self.network, step_hours)
         self.houses: list[House] = []
         for spec, seq in zip(specs, house_seqs, strict=True):

@@ -241,7 +241,7 @@ class NetworkConfig(_Model):
 
 
 class MarketConfig(_Model):
-    mechanism: Literal["grid_only", "double_auction"] = "double_auction"
+    mechanism: Literal["grid_only", "double_auction", "continuous"] = "double_auction"
     price_rule: Literal["midpoint", "mcafee"] = "midpoint"
     k: float = 0.5
 

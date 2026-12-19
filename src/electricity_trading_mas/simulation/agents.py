@@ -16,6 +16,7 @@ from electricity_trading_mas.market.clearing import (
     clear,
     fills_from_trades,
 )
+from electricity_trading_mas.market.order_book import continuous_clear
 from electricity_trading_mas.physics.battery import battery_flow, next_soc
 from electricity_trading_mas.physics.houses import HouseSpec
 from electricity_trading_mas.physics.network import (
@@ -222,10 +223,15 @@ class Market(MailboxAgent):
     """Collects orders, clears them and sends fills."""
 
     def __init__(
-        self, model: mesa.Model, config: SimConfig, prices: pd.DataFrame
+        self,
+        model: mesa.Model,
+        config: SimConfig,
+        prices: pd.DataFrame,
+        rng: np.random.Generator,
     ) -> None:
         super().__init__(model)
         self.cfg = config.market
+        self.arrival_rng = rng
         self.trade_limits = config.network.trade_limits
         self.prices = prices
         self.houses: dict[int, House] = {}
@@ -256,9 +262,14 @@ class Market(MailboxAgent):
     def clear(self, step: int) -> None:
         """Clear the received orders; with trade limits, ask the grid operator."""
         self.orders = self.take(Order)
-        self.trades_cleared = clear(
-            self.orders, self.cfg.mechanism, self.cfg.price_rule, self.cfg.k
-        )
+        if self.cfg.mechanism == "continuous":
+            self.trades_cleared = continuous_clear(
+                self.orders, self.cfg.k, self.arrival_rng
+            )
+        else:
+            self.trades_cleared = clear(
+                self.orders, self.cfg.mechanism, self.cfg.price_rule, self.cfg.k
+            )
         if self.trade_limits:
             assert self.grid_operator is not None
             for t in self.trades_cleared:
