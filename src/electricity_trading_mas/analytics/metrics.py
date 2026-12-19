@@ -60,7 +60,7 @@ def run_metrics(
         "grid_export_kwh": float(per_step.grid_export_kwh.sum()),
         "peak_import_kwh": float(per_step.grid_import_kwh.max()),
         "peak_export_kwh": float(per_step.grid_export_kwh.max()),
-        "overload_steps": int(lines[loading > 1 + 1e-9].step.nunique()),
+        "overload_steps": int(lines[loading >= 1 - 1e-9].step.nunique()),
         "curtailed_kwh": float(h.curtailed_kwh.sum()),
         "trade_cut_kwh": float(m.volume_cut_kwh.sum()),
         "price_mean": float(intraday.mean()) if len(intraday) else math.nan,

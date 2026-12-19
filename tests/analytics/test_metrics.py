@@ -44,7 +44,7 @@ def frames(cost_shift=0.0):
     lines = pd.DataFrame({
         "step": [0, 0, 1, 1],
         "line": ["a", "b", "a", "b"],
-        "flow_kwh": [1.0, -2.5, 1.0, 1.0],
+        "flow_kwh": [1.0, -2.5, 2.0, 1.0],
         "capacity_kw": [2.0, 2.0, 2.0, math.inf],
     })  # fmt: skip
     trades = pd.DataFrame({
@@ -65,7 +65,7 @@ def test_run_metrics():
     assert m["self_sufficiency"] == pytest.approx(1 - 4 / 6)
     assert m["grid_import_kwh"] == pytest.approx(4.0)
     assert m["peak_import_kwh"] == pytest.approx(3.0)
-    assert m["overload_steps"] == 1
+    assert m["overload_steps"] == 2  # step 0 above, step 1 at capacity
     assert m["curtailed_kwh"] == pytest.approx(0.5)
     assert m["trade_cut_kwh"] == pytest.approx(0.25)
     assert m["price_mean"] == pytest.approx(0.2)
