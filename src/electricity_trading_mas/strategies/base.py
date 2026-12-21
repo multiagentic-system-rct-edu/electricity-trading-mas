@@ -1,6 +1,6 @@
 """Strategy slot: what a house sees, what it may do, and the registry."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -15,7 +15,8 @@ from electricity_trading_mas.physics.battery import BatteryParams
 class Observation:
     """A house's local view at the start of a step.
 
-    ``net_kwh`` is the residual after the default battery rule (+ deficit).
+    ``net_kwh`` is what is left to trade (+ deficit): load - PV after the
+    default battery rule, minus the day-ahead position ``committed_kwh`` (+ bought).
     ``line_loading`` is the previous step's highest loading on its path.
     ``balance`` is money received minus paid over all previous steps.
     """
@@ -30,12 +31,36 @@ class Observation:
     soc_kwh: float | None
     battery: BatteryParams | None
     net_kwh: float
+    committed_kwh: float
     retail_price: float
     feed_in_price: float
     last_buyer_price: float | None
     last_seller_price: float | None
     last_volume_kwh: float
     line_loading: float
+    balance: float
+
+
+@dataclass(frozen=True)
+class DayAheadObservation:
+    """A house's view at day-ahead gate closure, one entry per delivery step.
+
+    Load and PV are the house's own noisy forecasts; ``net_kwh`` applies the
+    default battery rule to them, starting from the current state of charge.
+    """
+
+    house_id: int
+    house_type: str
+    step_hours: float
+    steps: np.ndarray
+    timestamps: pd.DatetimeIndex
+    load_kwh: np.ndarray
+    pv_kwh: np.ndarray
+    net_kwh: np.ndarray
+    retail_price: np.ndarray
+    feed_in_price: np.ndarray
+    soc_kwh: float | None
+    battery: BatteryParams | None
     balance: float
 
 
@@ -53,6 +78,7 @@ class StepResult:
 
     step: int
     fill: Fill | None
+    committed: Fill | None
     curtailed_kwh: float
     grid_import_kwh: float
     grid_export_kwh: float
@@ -67,6 +93,10 @@ class Strategy(Protocol):
 
     def decide(self, obs: Observation) -> Action:
         """Return the action for this step."""
+        ...
+
+    def decide_day_ahead(self, obs: DayAheadObservation) -> Sequence[Order | None]:
+        """Return one order (or ``None``) per delivery step; missing = none."""
         ...
 
     def on_result(self, result: StepResult) -> None:

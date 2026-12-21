@@ -137,3 +137,11 @@ def fills_from_trades(trades: Sequence[Trade]) -> dict[int, Fill]:
             qty[hid] = qty.get(hid, 0.0) + t.quantity
             money[hid] = money.get(hid, 0.0) + t.quantity * price
     return {h: Fill(h, side[h], qty[h], money[h] / qty[h]) for h in side}
+
+
+def average_price(trades: Sequence[Trade], attr: str) -> float | None:
+    """Quantity-weighted ``buyer_price`` or ``seller_price``; ``None`` if no volume."""
+    volume = sum(t.quantity for t in trades)
+    if volume <= 0:
+        return None
+    return sum(t.quantity * getattr(t, attr) for t in trades) / volume

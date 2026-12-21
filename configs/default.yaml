@@ -85,9 +85,13 @@ network:
   trade_limit_mode: shrink  # shrink: cut a trade to what fits | reject: drop it
 
 market:
-  mechanism: double_auction # grid_only | double_auction
+  mechanism: double_auction # grid_only | double_auction | continuous (order book)
   price_rule: midpoint      # midpoint | mcafee
   k: 0.5
+  day_ahead:                # two-stage market: day-ahead, then intraday (mechanism above)
+    enabled: false
+    gate_closure: "12:00"   # local time; bids for every step of the next day
+    forecast_noise_std: 0.1 # error of a house's own load and PV forecast
 
 strategies:                 # each entry sets exactly one of share, houses
   - {name: passive, share: 1.0, houses: null, params: {}}

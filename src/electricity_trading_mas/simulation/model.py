@@ -8,6 +8,7 @@ import numpy as np
 
 from electricity_trading_mas.analytics.log import StepLog
 from electricity_trading_mas.config import SimConfig, StrategyAssignment
+from electricity_trading_mas.market.clearing import Order, Trade, average_price
 from electricity_trading_mas.market.tariff import grid_prices
 from electricity_trading_mas.physics.houses import build_house_specs, largest_remainder
 from electricity_trading_mas.physics.network import build_network
@@ -58,9 +59,9 @@ class EnergyMarketModel(mesa.Model):
         self.index = simulation_index(config.run, config.location.timezone)
         step_hours = config.run.step_minutes / 60
         count = config.houses.count
-        weather_seq, population_seq, assign_seq, *house_seqs = np.random.SeedSequence(
-            seed
-        ).spawn(3 + count)
+        weather_seq, population_seq, assign_seq, *house_seqs, market_seq = (
+            np.random.SeedSequence(seed).spawn(4 + count)
+        )
         weather = weather_series(
             config.weather,
             config.location,
@@ -75,11 +76,13 @@ class EnergyMarketModel(mesa.Model):
         )
         injected = strategies or {}
 
-        self.market = Market(self, config, prices)
+        self.market = Market(self, config, prices, np.random.default_rng(market_seq))
         self.grid_operator = GridOperator(self, config, self.network, step_hours)
         self.houses: list[House] = []
         for spec, seq in zip(specs, house_seqs, strict=True):
-            load_rng, strategy_rng = (np.random.default_rng(s) for s in seq.spawn(2))
+            load_rng, strategy_rng, forecast_rng = (
+                np.random.default_rng(s) for s in seq.spawn(3)
+            )
             load = load_energy(spec, self.index, step_hours, load_rng)
             pv = (
                 pv_energy(spec.pv, weather, step_hours)
@@ -91,7 +94,17 @@ class EnergyMarketModel(mesa.Model):
                 strategy, name = injected[spec.id], type(injected[spec.id]).__name__
             else:
                 strategy, name = make_strategy(a.name, a.params, strategy_rng), a.name
-            house = House(self, spec, strategy, name, load, pv, step_hours)
+            house = House(
+                self,
+                spec,
+                strategy,
+                name,
+                load,
+                pv,
+                step_hours,
+                forecast_rng,
+                config.market.day_ahead.forecast_noise_std,
+            )
             house.market, house.grid_operator = self.market, self.grid_operator
             self.houses.append(house)
         by_id = {h.spec.id: h for h in self.houses}
@@ -110,6 +123,13 @@ class EnergyMarketModel(mesa.Model):
             return
         t = self.step_index
         self.market.broadcast(t)
+        if self.config.market.day_ahead.enabled:
+            for h in self.houses:
+                h.plan_day_ahead()
+            self.market.clear_day_ahead()
+            if self.config.network.trade_limits:
+                self.grid_operator.limit_day_ahead()
+            self.market.distribute_day_ahead()
         for h in self.houses:
             h.decide(t)
         self.grid_operator.check_physical(t)
@@ -117,7 +137,7 @@ class EnergyMarketModel(mesa.Model):
             h.submit_order()
         self.market.clear(t)
         if self.config.network.trade_limits:
-            self.grid_operator.limit_trades()
+            self.grid_operator.limit_trades(t)
         self.market.distribute()
         for h in self.houses:
             h.settle(t)
@@ -149,6 +169,9 @@ class EnergyMarketModel(mesa.Model):
                 "order_price": o.price if o else None,
                 "order_quantity": o.quantity if o else None,
                 "filled_kwh": f.quantity if f else 0.0,
+                "committed_kwh": h.committed_kwh,
+                "day_ahead_paid": h.day_ahead_paid,
+                "day_ahead_received": h.day_ahead_received,
                 "fill_price": f.price if f else None,
                 "grid_import_kwh": h.grid_import_kwh,
                 "grid_export_kwh": h.grid_export_kwh,
@@ -158,22 +181,16 @@ class EnergyMarketModel(mesa.Model):
                 "line_loading": h.line_loading,
             })  # fmt: skip
         m = self.market
-        cleared = sum(x.quantity for x in m.trades_cleared)
-        final = sum(x.quantity for x in m.trades_final)
-        log.add("market", t, ts, {
-            "mechanism": self.config.market.mechanism,
-            "retail_price": float(m.prices["retail"].iloc[t]),
-            "feed_in_price": float(m.prices["feed_in"].iloc[t]),
-            "buyer_price": m.buyer_price,
-            "seller_price": m.seller_price,
-            "volume_kwh": final,
-            "volume_cut_kwh": cleared - final,
-            "n_bids": sum(o.side == "buy" for o in m.orders),
-            "n_asks": sum(o.side == "sell" for o in m.orders),
-            "budget_surplus": sum(
-                x.quantity * (x.buyer_price - x.seller_price) for x in m.trades_final
-            ),
-        })  # fmt: skip
+        stages = [("intraday", m.orders, m.trades_cleared, m.trades_final)]
+        if self.config.market.day_ahead.enabled:
+            stages.append((
+                "day_ahead",
+                m.day_ahead_orders.get(t, []),
+                m.day_ahead_cleared.get(t, []),
+                m.day_ahead_final.get(t, []),
+            ))  # fmt: skip
+        for stage, orders, before, after in stages:
+            self._log_market(t, stage, orders, before, after)
         g = self.grid_operator
         for line, flow in g.flows.items():
             log.add("lines", t, ts, {
@@ -184,8 +201,35 @@ class EnergyMarketModel(mesa.Model):
                 "trade_used_kwh": g.trade_used.get(line, 0.0),
                 "trade_cut_kwh": g.trade_cut[line],
             })  # fmt: skip
-        for before, after in zip(m.trades_cleared, m.trades_final, strict=True):
-            log.add("trades", t, ts, {
+
+    def _log_market(
+        self,
+        t: int,
+        stage: str,
+        orders: list[Order],
+        cleared: list[Trade],
+        final: list[Trade],
+    ) -> None:
+        ts, m = self.index[t], self.market
+        volume = sum(x.quantity for x in final)
+        self.log.add("market", t, ts, {
+            "stage": stage,
+            "mechanism": self.config.market.mechanism,
+            "retail_price": float(m.prices["retail"].iloc[t]),
+            "feed_in_price": float(m.prices["feed_in"].iloc[t]),
+            "buyer_price": average_price(final, "buyer_price"),
+            "seller_price": average_price(final, "seller_price"),
+            "volume_kwh": volume,
+            "volume_cut_kwh": sum(x.quantity for x in cleared) - volume,
+            "n_bids": sum(o.side == "buy" for o in orders),
+            "n_asks": sum(o.side == "sell" for o in orders),
+            "budget_surplus": sum(
+                x.quantity * (x.buyer_price - x.seller_price) for x in final
+            ),
+        })  # fmt: skip
+        for before, after in zip(cleared, final, strict=True):
+            self.log.add("trades", t, ts, {
+                "stage": stage,
                 "seller": before.seller,
                 "buyer": before.buyer,
                 "quantity_cleared": before.quantity,

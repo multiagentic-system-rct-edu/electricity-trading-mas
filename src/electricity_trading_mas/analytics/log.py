@@ -11,19 +11,21 @@ COLUMNS: dict[str, list[str]] = {
     "houses": [
         "house_id", "house_type", "strategy", "load_kwh", "pv_kwh", "curtailed_kwh",
         "battery_flow_kwh", "soc_kwh", "order_side", "order_price", "order_quantity",
-        "filled_kwh", "fill_price", "grid_import_kwh", "grid_export_kwh", "paid",
+        "filled_kwh", "fill_price", "committed_kwh", "day_ahead_paid",
+        "day_ahead_received", "grid_import_kwh", "grid_export_kwh", "paid",
         "received", "balance", "line_loading",
     ],
     "market": [
-        "mechanism", "retail_price", "feed_in_price", "buyer_price", "seller_price",
-        "volume_kwh", "volume_cut_kwh", "n_bids", "n_asks", "budget_surplus",
+        "stage", "mechanism", "retail_price", "feed_in_price", "buyer_price",
+        "seller_price", "volume_kwh", "volume_cut_kwh", "n_bids", "n_asks",
+        "budget_surplus",
     ],
     "lines": [
         "line", "flow_kwh", "capacity_kw", "curtailed_kwh", "trade_used_kwh",
         "trade_cut_kwh",
     ],
     "trades": [
-        "seller", "buyer", "quantity_cleared", "quantity_final", "buyer_price",
+        "stage", "seller", "buyer", "quantity_cleared", "quantity_final", "buyer_price",
         "seller_price",
     ],
 }  # fmt: skip

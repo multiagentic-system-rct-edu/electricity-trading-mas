@@ -248,3 +248,43 @@ def test_market_log_has_tariff():
     day = (hour >= 7) & (hour < 22)
     assert (m.retail_price[day] == 0.30).all() and (m.retail_price[~day] == 0.20).all()
     assert (m.feed_in_price == 0.08).all()
+
+
+@register("extreme_test")
+class Extreme:
+    def __init__(self, params, rng):
+        pass
+
+    def decide(self, obs):
+        side = "buy" if obs.net_kwh > 0 else "sell"
+        price = 10.0 if side == "buy" else -10.0
+        return Action(Order(obs.house_id, side, price, abs(obs.net_kwh)))
+
+    def on_result(self, result):
+        pass
+
+
+def test_order_prices_clipped_to_tariff():
+    f = run("strategies=[{name: extreme_test, share: 1.0}]")
+    h = f["houses"].merge(f["market"][["step", "retail_price", "feed_in_price"]])
+    o = h[h.order_side.notna()]
+    assert (o.order_price <= o.retail_price + 1e-12).all()
+    assert (o.order_price >= o.feed_in_price - 1e-12).all()
+    t = f["market"].dropna(subset=["buyer_price"])
+    assert (t.buyer_price <= t.retail_price + 1e-12).all()
+    assert (t.seller_price >= t.feed_in_price - 1e-12).all()
+
+
+def test_continuous_mechanism_trades_and_balances():
+    args = (
+        "market.mechanism=continuous",
+        "strategies=[{name: truthful_test, share: 1.0}]",
+    )
+    a, b = run(*args), run(*args)
+    h = a["houses"]
+    assert (a["market"].volume_kwh > 0).any()
+    bought = np.where(h.order_side == "buy", h.filled_kwh, 0.0)
+    sold = np.where(h.order_side == "sell", h.filled_kwh, 0.0)
+    rhs = bought + h.grid_import_kwh - sold - h.grid_export_kwh
+    assert np.allclose(residual(h), rhs, atol=1e-9)
+    pd.testing.assert_frame_equal(a["trades"], b["trades"])

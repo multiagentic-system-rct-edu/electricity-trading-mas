@@ -3,6 +3,7 @@
 from electricity_trading_mas.strategies import passive as passive
 from electricity_trading_mas.strategies.base import (
     Action,
+    DayAheadObservation,
     Observation,
     StepResult,
     Strategy,
@@ -13,6 +14,7 @@ from electricity_trading_mas.strategies.base import (
 
 __all__ = [
     "Action",
+    "DayAheadObservation",
     "Observation",
     "StepResult",
     "Strategy",
