@@ -4,4 +4,65 @@ version = "0.1.0"
 description = "Multiagentic system for electricity trading in simulated environments."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "demandlib==0.2.2",
+    "matplotlib==3.11.2",
+    "mesa==3.5.4",
+    "numpy==2.5.5",
+    "pandas==3.1.2",
+    "pvlib==0.16.1",
+    "pydantic==2.14.4",
+    "pyyaml==6.0.4",
+]
+
+[project.scripts]
+lem-sim = "electricity_trading_mas.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/electricity_trading_mas"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "D"]
+ignore = ["D100", "D104", "D105", "D107"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+"src/electricity_trading_mas/config.py" = ["D101"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["pvlib.*", "demandlib.*", "mesa.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["electricity_trading_mas.simulation.*"]
+disallow_subclassing_any = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+    "ignore::pandas.errors.Pandas4Warning:pvlib",
+    "ignore::pandas.errors.Pandas4Warning:demandlib",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pandas-stubs>=3.1.2.261202",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+    "types-pyyaml>=6.0.12.20261217",
+]

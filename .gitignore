@@ -8,3 +8,14 @@ wheels/
 
 # Virtual environments
 .venv
+
+# IDE and tooling
+.idea/
+.superpowers/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Run outputs
+results/*
+!results/.gitkeep
