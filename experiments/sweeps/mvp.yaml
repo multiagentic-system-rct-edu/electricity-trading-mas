@@ -1,0 +1,19 @@
+# Main comparison: market mechanisms x strategies x network size, 10 seeds each.
+# Every run is compared with grid-only trading on the same seed (savings).
+name: mvp
+config: configs/default.yaml
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+set:
+  - run.days=7
+  - run.train_days=14        # only runs with learning strategies train
+grid:
+  houses.count: [10, 20, 30]
+  market.mechanism: [double_auction, continuous]
+  market.day_ahead.enabled: [false, true]
+  strategies:
+    truthful: "[{name: truthful, share: 1.0}]"
+    greedy: "[{name: greedy, share: 1.0}]"
+    adaptive: "[{name: adaptive, share: 1.0}]"
+    q_learning: "[{name: q_learning, share: 1.0}]"
+    roth_erev: "[{name: roth_erev, share: 1.0}]"
+    mixed: "[{name: truthful, share: 0.2}, {name: greedy, share: 0.2}, {name: adaptive, share: 0.2}, {name: q_learning, share: 0.2}, {name: roth_erev, share: 0.2}]"

@@ -13,6 +13,7 @@ dependencies = [
     "pvlib==0.16.1",
     "pydantic==2.14.4",
     "pyyaml==6.0.4",
+    "scipy==1.18.1",
 ]
 
 [project.scripts]
@@ -44,7 +45,7 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["pvlib.*", "demandlib.*", "mesa.*"]
+module = ["pvlib.*", "demandlib.*", "mesa.*", "scipy.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
