@@ -7,8 +7,9 @@ grid tariff, feeder lines with capacity limits, and the market. Strategies plug 
 
 The physical model, step order and assumptions are described in
 [docs/physical-model.md](docs/physical-model.md), the market mechanisms (periodic and
-continuous double auction, two-stage day-ahead + intraday) in [docs/market.md](docs/market.md)
-(both in Russian).
+continuous double auction, two-stage day-ahead + intraday) in [docs/market.md](docs/market.md),
+the house strategies (truthful, greedy, adaptive, Q-learning, Roth–Erev) in
+[docs/strategies.md](docs/strategies.md) (all in Russian).
 
 ## Requirements
 
@@ -39,6 +40,15 @@ clicked house, and charts of the run so far: microgrid energy, prices, and the
 selected house.
 Keys: space pause/play, right arrow one step, 1/2/3 play 1/2/10 steps per frame.
 With `--view`, only the steps watched before closing the window are written.
+
+Strategies and learning:
+
+```sh
+uv run lem-sim --set 'strategies=[{name: truthful, share: 0.5}, {name: q_learning, share: 0.5}]' --set run.train_days=14
+```
+
+With `run.train_days`, learners first train over the days before `run.start`; the training
+log goes to `results/<run_id>/train/`.
 
 `--set key.path=value` overrides any setting in the config (list items by index,
 e.g. `houses.types.0.share=0.5`). Settings are documented in `configs/default.yaml`.

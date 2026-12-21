@@ -11,10 +11,11 @@ from pydantic import ValidationError
 from electricity_trading_mas.config import load_config
 from electricity_trading_mas.physics.network import network_frame
 from electricity_trading_mas.simulation.model import EnergyMarketModel
+from electricity_trading_mas.simulation.training import pretrain
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run one simulation and write its logs, network and config.
+    """Train learners if ``run.train_days`` > 0, run, write logs, network and config.
 
     With ``--view`` only the steps watched before closing the window are written.
     """
@@ -40,7 +41,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (ValidationError, ValueError, KeyError, IndexError) as e:
         print(f"config error: {e}", file=sys.stderr)
         return 2
-    model = EnergyMarketModel(cfg)
+    learned, train_log = pretrain(cfg)
+    model = EnergyMarketModel(cfg, learned)
     if args.view:
         from electricity_trading_mas.analytics.viewer import LiveSource, Viewer
 
@@ -49,6 +51,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if cfg.output.write_csv:
         out = cfg.output.dir / log.run_id
         log.write(out)
+        if train_log is not None:
+            train_log.write(out / "train")
         network_frame(model.network).to_csv(out / "network.csv", index=False)
         resolved = cfg.model_dump(mode="json")
         resolved["output"]["run_id"] = log.run_id

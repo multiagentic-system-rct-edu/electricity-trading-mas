@@ -4,6 +4,7 @@ run:
   start: 2026-06-01
   days: 7
   step_minutes: 15          # must divide 1440
+  train_days: 0             # days before start where learners train (then frozen); not in the main log
 
 location:
   name: Warsaw
@@ -93,6 +94,9 @@ market:
     gate_closure: "12:00"   # local time; bids for every step of the next day
     forecast_noise_std: 0.1 # error of a house's own load and PV forecast
 
+# passive | truthful | greedy {margin} | adaptive (ZIP) {beta, gamma, r_max, a_max, margin_init}
+# | q_learning {alpha, gamma, epsilon, levels} | roth_erev {recency, experimentation, initial, levels}
+# margin = share of the retail - feed-in spread a price is shaded from truthful
 strategies:                 # each entry sets exactly one of share, houses
   - {name: passive, share: 1.0, houses: null, params: {}}
 

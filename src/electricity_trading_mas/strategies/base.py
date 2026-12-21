@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 import pandas as pd
@@ -104,6 +104,13 @@ class Strategy(Protocol):
         ...
 
 
+@runtime_checkable
+class Learner(Protocol):
+    """A strategy that learns while ``learning`` is true and is frozen otherwise."""
+
+    learning: bool
+
+
 StrategyFactory = Callable[[Mapping[str, Any], np.random.Generator], Strategy]
 _REGISTRY: dict[str, StrategyFactory] = {}
 
@@ -127,3 +134,8 @@ def make_strategy(
     if name not in _REGISTRY:
         raise KeyError(f"unknown strategy {name!r}; known: {sorted(_REGISTRY)}")
     return _REGISTRY[name](params, rng)
+
+
+def registered_name(strategy: object) -> str | None:
+    """Return the name a strategy's class is registered under, if any."""
+    return next((n for n, f in _REGISTRY.items() if f is type(strategy)), None)

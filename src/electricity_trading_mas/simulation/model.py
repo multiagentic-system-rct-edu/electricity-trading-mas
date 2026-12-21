@@ -16,7 +16,11 @@ from electricity_trading_mas.physics.profiles import load_energy, pv_energy
 from electricity_trading_mas.physics.timeindex import simulation_index
 from electricity_trading_mas.physics.weather import weather_series
 from electricity_trading_mas.simulation.agents import GridOperator, House, Market
-from electricity_trading_mas.strategies import Strategy, make_strategy
+from electricity_trading_mas.strategies import (
+    Strategy,
+    make_strategy,
+    registered_name,
+)
 
 
 def assign_strategies(
@@ -91,7 +95,8 @@ class EnergyMarketModel(mesa.Model):
             )
             a = assigned[spec.id]
             if spec.id in injected:
-                strategy, name = injected[spec.id], type(injected[spec.id]).__name__
+                strategy = injected[spec.id]
+                name = registered_name(strategy) or type(strategy).__name__
             else:
                 strategy, name = make_strategy(a.name, a.params, strategy_rng), a.name
             house = House(

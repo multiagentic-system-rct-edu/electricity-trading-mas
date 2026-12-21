@@ -42,3 +42,9 @@ def test_bad_key_returns_2(tmp_path, capsys):
 def test_no_csv(tmp_path):
     assert main(args(tmp_path, "output.write_csv=false")) == 0
     assert not (tmp_path / "t").exists()
+
+
+def test_training_log_written(tmp_path):
+    learn = "strategies=[{name: q_learning, share: 1.0}]"
+    assert main(args(tmp_path, "run.train_days=1", learn)) == 0
+    assert (tmp_path / "t" / "train" / "houses.csv").exists()
