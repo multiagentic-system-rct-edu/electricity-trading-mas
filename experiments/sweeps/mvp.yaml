@@ -1,19 +1,27 @@
-# Main comparison: market mechanisms x strategies x network size, 10 seeds each.
-# Every run is compared with grid-only trading on the same seed (savings).
 name: mvp
 config: configs/default.yaml
 seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 set:
   - run.days=7
-  - run.train_days=14        # only runs with learning strategies train
+  - run.start=2026-04-15
+  - run.train_days=28
+  - houses.types.0.share=0.5
+  - houses.types.1.share=0.25
+  - houses.types.2.share=0.25
+  - houses.types.1.pv.kwp=[2.5, 5.5]
+  - houses.types.2.pv.kwp=[2.5, 5.5]
+  - network.line_capacity_kw=6.0 
+  - network.transformer_capacity_kw=18.0
+  - network.trade_capacity_factor=0.5
+  - market.day_ahead.forecast_noise_std=0.05 
 grid:
   houses.count: [10, 20, 30]
   market.mechanism: [double_auction, continuous]
   market.day_ahead.enabled: [false, true]
   strategies:
     truthful: "[{name: truthful, share: 1.0}]"
-    greedy: "[{name: greedy, share: 1.0}]"
+    greedy: "[{name: greedy, share: 1.0, params: {margin: 0.55}}]"
     adaptive: "[{name: adaptive, share: 1.0}]"
-    q_learning: "[{name: q_learning, share: 1.0}]"
-    roth_erev: "[{name: roth_erev, share: 1.0}]"
-    mixed: "[{name: truthful, share: 0.2}, {name: greedy, share: 0.2}, {name: adaptive, share: 0.2}, {name: q_learning, share: 0.2}, {name: roth_erev, share: 0.2}]"
+    q_learning: "[{name: q_learning, share: 1.0, params: {alpha: 0.2, epsilon: 0.05, levels: [0.0, 0.15, 0.3, 0.45]}}]"
+    roth_erev: "[{name: roth_erev, share: 1.0, params: {recency: 0.15, experimentation: 0.1, levels: [0.0, 0.15, 0.3, 0.45]}}]"
+    mixed: "[{name: truthful, share: 0.2}, {name: greedy, share: 0.2, params: {margin: 0.55}}, {name: adaptive, share: 0.2}, {name: q_learning, share: 0.2, params: {alpha: 0.2, epsilon: 0.05, levels: [0.0, 0.15, 0.3, 0.45]}}, {name: roth_erev, share: 0.2, params: {recency: 0.15, experimentation: 0.1, levels: [0.0, 0.15, 0.3, 0.45]}}]"

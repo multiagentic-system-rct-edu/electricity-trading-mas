@@ -13,7 +13,7 @@ def summarize(
     """Mean, std, n and 95 % t-interval of each metric per config (long form)."""
     rows = []
     for key, g in metrics.groupby(list(axes), sort=False):
-        labels = dict(zip(axes, key, strict=True))
+        labels = dict(zip(axes, key if isinstance(key, tuple) else (key, ), strict=True))
         for col in columns:
             x = g[col].dropna()
             n, mean, std = len(x), float(x.mean()), float(x.std())
